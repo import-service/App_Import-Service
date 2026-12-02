@@ -81,9 +81,10 @@ function questionnaireFromBody(body) {
     previousImportDates,
     previousImportNote,
     ownedVehicles,
-    importedLast12Months: hasDatesKey
-      ? previousImportDates.length > 0 || previousImportNote !== ''
-      : Boolean(src.importedLast12Months) || previousImportNote !== '',
+    importedLast12Months:
+      Boolean(src.importedLast12Months) ||
+      previousImportDates.length > 0 ||
+      previousImportNote !== '',
     ownsOtherCars: hasCarsKey ? ownedVehicles.length > 0 : Boolean(src.ownsOtherCars),
   };
 }
