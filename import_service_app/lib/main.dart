@@ -9,6 +9,8 @@ import 'package:import_service_app/core/auth/auth_service.dart';
 import 'package:import_service_app/core/auth/auth_session_controller.dart';
 import 'package:import_service_app/core/auth/session_role.dart';
 import 'package:import_service_app/core/di/injection_container.dart';
+import 'package:import_service_app/domain/repositories/cars_repository.dart';
+import 'package:import_service_app/presentation/helpers/request_attention_reconcile.dart';
 import 'package:import_service_app/core/i18n/app_locale.dart';
 import 'package:import_service_app/core/i18n/json_strings_service.dart';
 import 'package:import_service_app/core/logging/app_log.dart';
@@ -228,6 +230,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) return;
     final session = sl<AuthSessionController>();
     if (!session.isAuthenticated || session.isDemo) return;
+    // Свежие данные при возврате в приложение: иначе алармы (оплата/подпись)
+    // появляются только после ручного входа в заявку, если push не дошёл.
+    unawaited(() async {
+      try {
+        await sl<CarsRepository>().listVehicles();
+        reconcileRequestAttentionWithInventory();
+      } catch (_) {
+        // офлайн — оставляем кэш
+      }
+    }());
     // Менеджеры: роль могли сменить в админке — подтянуть с /auth/me и перейти в нужный shell.
     if (!isCatalogStaffSession(session)) return;
     unawaited(() async {

@@ -24,6 +24,9 @@ const SUBTYPE_USER_HINTS = {
   manager_execution: 'Назначен менеджер',
   primary_documents_sent: 'Отправлены документы на подпись',
   signature_revision_required: 'Нужно переподписать документы',
+  ptd_submitted: 'Подана ПТД (таможенная декларация)',
+  ptd_submitted_paid: 'Подана ПТД, оплата подтверждена',
+  ptd_release: 'Выпуск ПТД таможней',
   issued_to_client: 'Автомобиль выдан',
   request_closed: 'Заявка закрыта',
 };
@@ -89,8 +92,18 @@ function buildStateChangeSummary({
   status,
   previousStatusSubType,
   statusSubType,
+  individualFullName,
+  ownerFullName,
+  carMake,
+  carModel,
 }) {
-  const req = requestRef(requestId);
+  const req = personCarOrRequestRef({
+    individualFullName,
+    ownerFullName,
+    carMake,
+    carModel,
+    requestId,
+  });
   const prev = String(previousStatus ?? '').trim();
   const next = String(status ?? '').trim();
   const prevSub = String(previousStatusSubType ?? '').trim();
@@ -162,10 +175,14 @@ function buildFilesChangeSummary({
   changedDocTypes,
   individualFullName,
   ownerFullName,
+  carMake,
+  carModel,
 }) {
-  const req = personOrRequestRef({
+  const req = personCarOrRequestRef({
     individualFullName,
     ownerFullName,
+    carMake,
+    carModel,
     requestId,
   });
   const statusPhrase = formatStatusPhrase(status);
@@ -276,12 +293,14 @@ async function resolveOrgIdByRequestId(pool, requestId) {
   return ctx?.orgId ?? null;
 }
 
-/** orgId + ФИО для текста пуша (вместо «Заявка №N»). */
+/** orgId + ФИО + авто для текста пуша (вместо «Заявка №N»). */
 async function resolveRequestPushContext(pool, requestId) {
   const [rows] = await pool.query(
     `SELECT o.id AS org_id,
             r.individual_full_name,
-            r.owner_full_name
+            r.owner_full_name,
+            r.car_make,
+            r.car_model
      FROM customs_requests r
      JOIN organizations o ON o.login = r.legal_email AND o.deleted_at IS NULL
      WHERE r.id = ? AND r.deleted_at IS NULL
@@ -294,7 +313,21 @@ async function resolveRequestPushContext(pool, requestId) {
     orgId: Number(row.org_id),
     individualFullName: String(row.individual_full_name || '').trim(),
     ownerFullName: String(row.owner_full_name || '').trim(),
+    carMake: String(row.car_make || '').trim(),
+    carModel: String(row.car_model || '').trim(),
   };
+}
+
+/** «Фамилия И.И. · Tank 300» — максимум конкретики в пуше; fallback «Заявка №N». */
+function personCarOrRequestRef({ individualFullName, ownerFullName, carMake, carModel, requestId }) {
+  const person = formatSurnameInitials(individualFullName || ownerFullName);
+  const car = [carMake, carModel]
+    .map((x) => String(x || '').trim())
+    .filter(Boolean)
+    .join(' ');
+  const parts = [person, car].filter(Boolean);
+  if (!parts.length) return requestRef(requestId);
+  return parts.join(' · ');
 }
 
 async function markTokensDeleted(pool, tokens) {
@@ -308,12 +341,22 @@ async function markTokensDeleted(pool, tokens) {
 }
 
 async function sendPushToOrganization(fastify, orgId, message) {
-  if (!orgId) return { ok: false, skipped: true, reason: 'MISSING_ORG_ID' };
+  const pushType = String(message?.data?.type || '');
+  if (!orgId) {
+    fastify.log.warn({ orgId, pushType }, 'push skipped: no org');
+    return { ok: false, skipped: true, reason: 'MISSING_ORG_ID' };
+  }
   const firebaseApp = ensureFirebaseApp(fastify.config);
-  if (!firebaseApp) return { ok: false, skipped: true, reason: 'FCM_NOT_CONFIGURED' };
+  if (!firebaseApp) {
+    fastify.log.warn({ orgId, pushType }, 'push skipped: fcm not configured');
+    return { ok: false, skipped: true, reason: 'FCM_NOT_CONFIGURED' };
+  }
 
   const tokens = await fetchOrgPushTokens(fastify.pool, orgId);
-  if (!tokens.length) return { ok: false, skipped: true, reason: 'NO_TOKENS' };
+  if (!tokens.length) {
+    fastify.log.warn({ orgId, pushType }, 'push skipped: no tokens');
+    return { ok: false, skipped: true, reason: 'NO_TOKENS' };
+  }
 
   const multicast = {
     tokens,
@@ -342,13 +385,24 @@ async function sendPushToOrganization(fastify, orgId, message) {
   if (invalid.length) {
     await markTokensDeleted(fastify.pool, invalid);
   }
-  return {
+  const result = {
     ok: true,
     total: tokens.length,
     success: res.successCount,
     failed: res.failureCount,
     invalid: invalid.length,
   };
+  const logPayload = { orgId, pushType, ...result };
+  if (res.failureCount > 0) {
+    const errCodes = res.responses
+      .filter((r) => !r.success)
+      .map((r) => String(r.error?.code || 'unknown'))
+      .slice(0, 5);
+    fastify.log.warn({ ...logPayload, errCodes }, 'push sent with failures');
+  } else {
+    fastify.log.info(logPayload, 'push sent');
+  }
+  return result;
 }
 
 async function notifyFilesChangedFrom1C(fastify, dto) {
@@ -358,6 +412,8 @@ async function notifyFilesChangedFrom1C(fastify, dto) {
   const person = {
     individualFullName: ctx?.individualFullName,
     ownerFullName: ctx?.ownerFullName,
+    carMake: ctx?.carMake,
+    carModel: ctx?.carModel,
   };
   const changed = Array.isArray(dto.changedDocTypes) ? dto.changedDocTypes : [];
   const changeSummary =
@@ -394,6 +450,8 @@ async function notifyStateChangedFrom1C(fastify, dto) {
   const person = {
     individualFullName: ctx?.individualFullName,
     ownerFullName: ctx?.ownerFullName,
+    carMake: ctx?.carMake,
+    carModel: ctx?.carModel,
   };
   const status = String(dto.status || '').trim();
   const statusSubType = String(dto.statusSubType || '').trim();
@@ -441,14 +499,17 @@ async function notifyMessageFrom1C(fastify, dto) {
   const ctx = await resolveRequestPushContext(fastify.pool, dto.requestId);
   const orgId = ctx?.orgId ?? null;
   const requestId = String(dto.requestId || '');
-  const req = personOrRequestRef({
+  const req = personCarOrRequestRef({
     individualFullName: ctx?.individualFullName,
     ownerFullName: ctx?.ownerFullName,
+    carMake: ctx?.carMake,
+    carModel: ctx?.carModel,
     requestId,
   });
+  const text = String(dto.text || '').trim();
   return sendPushToOrganization(fastify, orgId, {
     title: 'Сообщение от менеджера',
-    body: clipText(dto.text || `${req}: новое сообщение в чате`),
+    body: clipText(text ? `${req}: ${text}` : `${req}: новое сообщение в чате`),
     data: {
       type: 'new_message',
       requestId,

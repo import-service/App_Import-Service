@@ -24,8 +24,15 @@ function enrichCommentTextForOneC(commentText, q) {
   const dates = Array.isArray(q?.previousImportDates)
     ? q.previousImportDates.map((d) => normalize(d)).filter(Boolean)
     : [];
-  if (dates.length && !base.includes('Повторный ввоз')) {
-    parts.push(`Повторный ввоз. Даты предшествующего ввоза: ${dates.join(', ')}`);
+  const note = normalize(q?.previousImportNote);
+  if ((dates.length || note) && !base.includes('Повторный ввоз')) {
+    const detail = [
+      note ? `Ранее ввозил: ${note}` : '',
+      dates.length ? `Даты предшествующего ввоза: ${dates.join(', ')}` : '',
+    ]
+      .filter(Boolean)
+      .join('. ');
+    parts.push(`Повторный ввоз. ${detail}`);
   }
 
   const cars = Array.isArray(q?.ownedVehicles) ? q.ownedVehicles : [];
@@ -78,6 +85,7 @@ function buildCreatePayloadFromBody(requestId, body, orgMeta = {}) {
     importedLast12Months: q.importedLast12Months,
     ownsOtherCars: q.ownsOtherCars,
     previousImportDates: q.previousImportDates,
+    previousImportNote: q.previousImportNote || '',
     ownedVehicles: q.ownedVehicles,
     commentText: enrichCommentTextForOneC(body.commentText, q),
     isTest: Boolean(body.isTest),
@@ -119,6 +127,7 @@ function buildCreatePayloadFromRow(requestId, row, fileRows, orgMeta = {}) {
     importedLast12Months: q.importedLast12Months,
     ownsOtherCars: q.ownsOtherCars,
     previousImportDates: q.previousImportDates,
+    previousImportNote: q.previousImportNote || '',
     ownedVehicles: q.ownedVehicles,
     commentText: enrichCommentTextForOneC(row.comment_text, q),
     isTest: Boolean(row.is_test),

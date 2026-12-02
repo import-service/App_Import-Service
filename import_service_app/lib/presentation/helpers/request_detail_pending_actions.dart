@@ -35,6 +35,29 @@ bool hasPendingClientUploadActions(CarListItem item) {
       paymentSectionNeedsAction(item, grouped);
 }
 
+/// yyyy-mm-dd → dd.mm.yyyy для UI; кривой ввод отдаём как есть.
+String originalsSendDateUi(String raw) {
+  final p = raw.trim().split('-');
+  if (p.length != 3) return raw.trim();
+  return '${p[2]}.${p[1]}.${p[0]}';
+}
+
+/// Напоминалка об отправке оригиналов: за 2 дня до срока и после — красный аларм.
+bool originalsSendDateIsDue(String? raw) {
+  final v = (raw ?? '').trim();
+  if (v.isEmpty) return false;
+  final p = v.split('-');
+  if (p.length != 3) return false;
+  final y = int.tryParse(p[0]);
+  final m = int.tryParse(p[1]);
+  final d = int.tryParse(p[2]);
+  if (y == null || m == null || d == null) return false;
+  final deadline = DateTime(y, m, d);
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  return !deadline.isAfter(today.add(const Duration(days: 2)));
+}
+
 /// Подсказки-действия для красного баннера сверху (только загрузки/подписи).
 List<String> requestDetailUrgentActionHints(
   CarListItem item,
@@ -54,6 +77,12 @@ List<String> requestDetailUrgentActionHints(
 
   if (paymentSectionNeedsAction(item, grouped)) {
     hints.add(strings.requestHintUploadReceipt);
+  }
+
+  if (originalsSendDateIsDue(item.originalsSendDate)) {
+    hints.add(strings.requestHintOriginalsSendDate(
+      originalsSendDateUi(item.originalsSendDate!),
+    ));
   }
 
   return hints.toSet().toList();

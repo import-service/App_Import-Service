@@ -156,6 +156,10 @@ final class JsonStringsService {
       text('requestHintSignatureRevision');
   String get requestHintSignDocuments => text('requestHintSignDocuments');
   String get requestHintUploadReceipt => text('requestHintUploadReceipt');
+  String requestHintOriginalsSendDate(String date) =>
+      text('requestHintOriginalsSend').replaceAll('{date}', date);
+  String get requestOriginalsSendDateLabel =>
+      text('requestOriginalsSendDateLabel');
   String get requestHintUploadReceiptShort =>
       text('requestHintUploadReceiptShort');
   String get requestHintOriginalsToOffice =>

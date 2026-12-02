@@ -279,6 +279,7 @@ final class CustomsRequestsRemoteDataSource {
       'importedLast12Months': form.wasInRussiaLast12Months,
       'ownsOtherCars': form.hasOtherCars,
       'previousImportDates': form.previousImportDates,
+      'previousImportNote': form.previousImportNote.trim(),
       'ownedVehicles': form.ownedVehiclesForApi.map((e) => e.toJson()).toList(),
       'commentText': form.comment.trim(),
     };

@@ -9,7 +9,7 @@ const CUSTOMS_REQUEST_SELECT = `
   owner_full_name,
   car_make, car_model, vin,
   has_sunroof, has_all_wheel_drive, imported_last_12_months, owns_other_cars,
-  previous_import_dates, owned_vehicles, comment_text, is_test,
+  previous_import_dates, previous_import_note, owned_vehicles, originals_send_date, comment_text, is_test,
   client_rating, client_rating_comment, client_rated_at,
   status,
   engine_spec, engine_volume, status_sub_type,
@@ -172,6 +172,20 @@ function toIso(mysqlDate) {
   }
 }
 
+/** DATE-колонка → 'YYYY-MM-DD' (без времени и TZ-сдвига). */
+function toIsoDateOnly(mysqlDate) {
+  if (!mysqlDate) return null;
+  if (typeof mysqlDate === 'string') {
+    const m = mysqlDate.match(/^(\d{4}-\d{2}-\d{2})/);
+    return m ? m[1] : null;
+  }
+  try {
+    return new Date(mysqlDate).toISOString().slice(0, 10);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * DTO заявки для МП: camelCase, единый массив files[].
  */
@@ -263,7 +277,10 @@ function toCustomsRequestDto(fastify, request, row, fileRows, options) {
     importedLast12Months: questionnaire.importedLast12Months,
     ownsOtherCars: questionnaire.ownsOtherCars,
     previousImportDates: questionnaire.previousImportDates,
+    previousImportNote: questionnaire.previousImportNote || '',
     ownedVehicles: questionnaire.ownedVehicles,
+    originalsSendDate:
+      row.originals_send_date != null ? toIsoDateOnly(row.originals_send_date) : null,
     commentText: row.comment_text != null ? String(row.comment_text) : null,
     clientRating:
       row.client_rating != null && Number(row.client_rating) >= 1

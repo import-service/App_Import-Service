@@ -391,7 +391,7 @@
   "requestVinHint": "Введите VIN",
   "requestSunroofLabel": "Наличие люка или панорамной крыши",
   "requestAllWheelDriveLabel": "Наличие системы полного привода",
-  "requestImported12MonthsLabel": "Ввозили авто в Россию за последние 12 месяцев",
+  "requestImported12MonthsLabel": "Ввозили ли вы авто в Россию за последние 12 месяцев",
   "requestHasOtherCarsLabel": "Автомобили в собственности",
   "requestAddImportDate": "Добавить дату ввоза",
   "requestAddOwnedVehicle": "Добавить автомобиль",
@@ -401,7 +401,7 @@
   "requestRemoveRow": "Удалить",
   "requestCommentLabel": "Комментарий к заявке",
   "requestCommentHint": "Напишите здесь любые дополнительные данные для менеджера",
-  "requestFilesOpenButton": "Загрузка фото",
+  "requestFilesOpenButton": "Загрузка документов",
   "requestSubmitButton": "Отправить",
   "requestSaveDraftButton": "Сохранить черновик",
   "requestDraftSaved": "Черновик заявки сохранен",
@@ -445,5 +445,8 @@
   "requestFilesLeaveConfirm": "Выйти без сохранения",
   "requestFilesLeaveSave": "Сохранить",
   "demoClientName": "Демо-клиент",
-  "noDataTitle": "Пока без данных"
+  "noDataTitle": "Пока без данных",
+  "requestPreviousImportNoteHint": "Марка и модель ранее ввезённого авто (необязательно)",
+  "requestHintOriginalsSend": "Направьте оригиналы документов до {date}",
+  "requestOriginalsSendDateLabel": "Направить оригиналы до"
 }

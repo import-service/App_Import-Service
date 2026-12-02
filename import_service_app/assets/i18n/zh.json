@@ -376,7 +376,7 @@
   "requestVinHint": "请输入 VIN",
   "requestSunroofLabel": "是否有天窗/全景天幕",
   "requestAllWheelDriveLabel": "是否四驱",
-  "requestImported12MonthsLabel": "过去12个月进口到俄罗斯的车辆日期",
+  "requestImported12MonthsLabel": "过去12个月是否向俄罗斯进口过车辆",
   "requestHasOtherCarsLabel": "名下其他车辆",
   "requestAddImportDate": "添加进口日期",
   "requestAddOwnedVehicle": "添加车辆",
@@ -386,7 +386,7 @@
   "requestRemoveRow": "删除",
   "requestCommentLabel": "申请备注",
   "requestCommentHint": "可填写给经理的补充信息",
-  "requestFilesOpenButton": "上传照片",
+  "requestFilesOpenButton": "上传文件",
   "requestSubmitButton": "发送",
   "requestSaveDraftButton": "保存草稿",
   "requestDraftSaved": "申请草稿已保存",
@@ -445,5 +445,8 @@
   "requestMediaShareButton": "分享",
   "requestMediaActionFailed": "无法保存或发送文件",
   "requestMediaSaved": "已保存到相册",
-  "requestMediaPermissionDenied": "无相册访问权限，请在设置中允许保存"
+  "requestMediaPermissionDenied": "无相册访问权限，请在设置中允许保存",
+  "requestPreviousImportNoteHint": "之前进口车辆的品牌和型号（可选）",
+  "requestHintOriginalsSend": "请在 {date} 前寄出文件原件",
+  "requestOriginalsSendDateLabel": "原件寄出截止"
 }

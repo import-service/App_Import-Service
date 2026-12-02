@@ -14,6 +14,7 @@ import 'package:import_service_app/presentation/bloc/chat_list/chat_list_cubit.d
 import 'package:import_service_app/presentation/bloc/request_attention/request_attention_cubit.dart';
 import 'package:import_service_app/presentation/helpers/push_change_summary.dart';
 import 'package:import_service_app/presentation/helpers/request_detail_pending_actions.dart';
+import 'package:import_service_app/presentation/helpers/request_attention_reconcile.dart';
 import 'package:import_service_app/presentation/router/app_router.dart';
 
 /// Обновление списка чатов после push в общий чат организации.
@@ -40,6 +41,8 @@ Future<void> handleRequestRemoteUpdate(RequestRemoteUpdate update) async {
     return;
   }
   final item = single.getOrElse(() => throw StateError('unreachable'));
+
+  reconcileRequestAttentionWithInventory();
 
   if (update.isFilesUpdate && update.changedDocTypes.isNotEmpty) {
     await sl<RequestAttentionCubit>().applyPushChangedDocTypes(

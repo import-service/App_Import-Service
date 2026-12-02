@@ -20,6 +20,7 @@ import 'package:import_service_app/presentation/models/demo_car.dart';
 import 'package:import_service_app/presentation/widgets/bottom_sheets/request_drafts_bottom_sheet.dart';
 import 'package:import_service_app/presentation/widgets/cards/car_card.dart';
 import 'package:import_service_app/presentation/helpers/request_detail_pending_actions.dart';
+import 'package:import_service_app/presentation/helpers/request_attention_reconcile.dart';
 import 'package:import_service_app/presentation/helpers/request_status_labels.dart';
 import 'package:import_service_app/presentation/helpers/request_status_sub_type_labels.dart';
 import 'package:import_service_app/presentation/widgets/filters/car_status_chips_bar.dart';
@@ -60,6 +61,7 @@ class _CarsTabViewState extends State<CarsTabView> {
       _applyCarsNavigationIntent();
       try {
         await sl<CarsRepository>().listVehicles();
+        reconcileRequestAttentionWithInventory();
       } finally {
         if (mounted) {
           _applyCarsNavigationIntent();
@@ -87,7 +89,10 @@ class _CarsTabViewState extends State<CarsTabView> {
 
   void _onInventoryChanged() => _applyCarsNavigationIntent();
 
-  Future<void> _refreshCars() => sl<CarsRepository>().listVehicles();
+  Future<void> _refreshCars() async {
+    await sl<CarsRepository>().listVehicles();
+    reconcileRequestAttentionWithInventory();
+  }
 
   /// Поиск по марке/модели: вхождение подстроки, без учёта регистра, пробелы схлопываются.
   static bool _modelMatchesQuery(String model, String rawQuery) {

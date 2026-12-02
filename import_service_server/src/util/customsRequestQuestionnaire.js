@@ -63,6 +63,11 @@ function normalizeOwnedVehicles(raw) {
   return out;
 }
 
+function normalizePreviousImportNote(raw) {
+  const v = String(raw ?? '').trim().replace(/\s+/g, ' ').slice(0, 500);
+  return v || '';
+}
+
 function questionnaireFromBody(body) {
   const src = body && typeof body === 'object' ? body : {};
   const hasDatesKey = src.previousImportDates !== undefined;
@@ -71,10 +76,14 @@ function questionnaireFromBody(body) {
     ? normalizePreviousImportDates(src.previousImportDates)
     : [];
   const ownedVehicles = hasCarsKey ? normalizeOwnedVehicles(src.ownedVehicles) : [];
+  const previousImportNote = normalizePreviousImportNote(src.previousImportNote);
   return {
     previousImportDates,
+    previousImportNote,
     ownedVehicles,
-    importedLast12Months: hasDatesKey ? previousImportDates.length > 0 : Boolean(src.importedLast12Months),
+    importedLast12Months: hasDatesKey
+      ? previousImportDates.length > 0 || previousImportNote !== ''
+      : Boolean(src.importedLast12Months) || previousImportNote !== '',
     ownsOtherCars: hasCarsKey ? ownedVehicles.length > 0 : Boolean(src.ownsOtherCars),
   };
 }
@@ -82,10 +91,15 @@ function questionnaireFromBody(body) {
 function questionnaireFromRow(row) {
   const previousImportDates = normalizePreviousImportDates(row?.previous_import_dates);
   const ownedVehicles = normalizeOwnedVehicles(row?.owned_vehicles);
+  const previousImportNote = normalizePreviousImportNote(row?.previous_import_note);
   return {
     previousImportDates,
+    previousImportNote,
     ownedVehicles,
-    importedLast12Months: previousImportDates.length > 0 || Boolean(row?.imported_last_12_months),
+    importedLast12Months:
+      previousImportDates.length > 0 ||
+      previousImportNote !== '' ||
+      Boolean(row?.imported_last_12_months),
     ownsOtherCars: ownedVehicles.length > 0 || Boolean(row?.owns_other_cars),
   };
 }
@@ -93,6 +107,7 @@ function questionnaireFromRow(row) {
 function questionnaireToDbValues(q) {
   return {
     previousImportDatesJson: JSON.stringify(q.previousImportDates),
+    previousImportNote: q.previousImportNote || '',
     ownedVehiclesJson: JSON.stringify(q.ownedVehicles),
     importedLast12Months: q.importedLast12Months ? 1 : 0,
     ownsOtherCars: q.ownsOtherCars ? 1 : 0,
@@ -101,6 +116,7 @@ function questionnaireToDbValues(q) {
 
 module.exports = {
   normalizePreviousImportDates,
+  normalizePreviousImportNote,
   normalizeOwnedVehicles,
   questionnaireFromBody,
   questionnaireFromRow,

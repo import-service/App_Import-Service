@@ -44,6 +44,8 @@ final class RequestFormModel {
     required this.hasSunroof,
     required this.hasAllWheelDrive,
     this.previousImportDates = const [],
+    this.importedLast12Months = false,
+    this.previousImportNote = '',
     this.ownedVehicles = const [],
     required this.comment,
     this.passportFrontPaths = const [],
@@ -76,10 +78,15 @@ final class RequestFormModel {
   final bool hasSunroof;
   final bool hasAllWheelDrive;
   final List<String> previousImportDates;
+  final bool importedLast12Months;
+  final String previousImportNote;
   final List<OwnedVehicleItem> ownedVehicles;
   final String comment;
 
-  bool get wasInRussiaLast12Months => previousImportDates.isNotEmpty;
+  bool get wasInRussiaLast12Months =>
+      importedLast12Months ||
+      previousImportNote.trim().isNotEmpty ||
+      previousImportDates.isNotEmpty;
   bool get hasOtherCars =>
       ownedVehicles.any((e) => e.name.trim().isNotEmpty && e.year != null);
 
@@ -154,6 +161,8 @@ final class RequestFormModel {
       hasSunroof: (json['hasSunroof'] as bool?) ?? false,
       hasAllWheelDrive: (json['hasAllWheelDrive'] as bool?) ?? false,
       previousImportDates: datesRaw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList(),
+      importedLast12Months: (json['importedLast12Months'] as bool?) ?? false,
+      previousImportNote: (json['previousImportNote'] as String?) ?? '',
       ownedVehicles: carsRaw
           .whereType<Map>()
           .map((e) => OwnedVehicleItem.fromJson(Map<String, dynamic>.from(e)))
@@ -195,6 +204,8 @@ final class RequestFormModel {
         'hasSunroof': hasSunroof,
         'hasAllWheelDrive': hasAllWheelDrive,
         'previousImportDates': previousImportDates,
+        'importedLast12Months': importedLast12Months,
+        'previousImportNote': previousImportNote,
         'ownedVehicles': ownedVehicles.map((e) => e.toJson()).toList(),
         'comment': comment,
         'passportFrontPaths': passportFrontPaths,

@@ -168,9 +168,11 @@
 | `carMake`, `carModel`, `vin` | авто |
 | `hasSunroof`, `hasAllWheelDrive` | boolean |
 | `importedLast12Months`, `ownsOtherCars` | boolean, **выводятся из списков**: есть даты → ввоз был; есть авто → есть другие авто |
-| `previousImportDates` | `string[]` дат `YYYY-MM-DD` — даты ввоза предыдущих авто (пусто = не ввозили) |
+| `previousImportDates` | `string[]` дат `YYYY-MM-DD` — даты ввоза предыдущих авто (пусто = не ввозили). Легаси: с версии МП 1.0.65 даты не собираются, массив обычно пуст |
+| `previousImportNote` | string — свободный текст «марка/модель ранее ввезённых авто» из МП (может быть пустым); опционально |
+| `importedLast12Months` | boolean — ввозил ли авто за последние 12 мес (да/нет либо выведено из note/dates) |
 | `ownedVehicles` | `{ name: string, year: number }[]` — авто в собственности (для пояснения); пусто = нет |
-| `commentText` | string \| null — **всегда обогащается сервером** при отправке в 1С (создание, ретрай, повторная отправка): к тексту клиента добавляются строки `Повторный ввоз. Даты предшествующего ввоза: …` (из `previousImportDates`) и `Авто в собственности: <name>, <year>` (из `ownedVehicles`). Идемпотентно: секции не дублируются, если уже есть в тексте. Структурные поля `previousImportDates`/`ownedVehicles` также приходят отдельно |
+| `commentText` | string \| null — **всегда обогащается сервером** при отправке в 1С (создание, ретрай, повторная отправка): к тексту клиента добавляются строки `Повторный ввоз. Ранее ввозил: <текст>. Даты предшествующего ввоза: …` (из `previousImportNote`/`previousImportDates` — что есть) и `Авто в собственности: <name>, <year>` (из `ownedVehicles`). Идемпотентно: секции не дублируются, если уже есть в тексте. Структурные поля `previousImportDates`/`ownedVehicles` также приходят отдельно |
 | `isTest` | boolean |
 | `files[]` | `docType`, `fileName`, `mimeType`, `fileUrl`, `uploadedAt`, `createdAt` — `fileUrl` при необходимости с `PUBLIC_BASE_URL` (в карточке МП также `previewUrl` для превью); `uploadedAt` — ISO 8601 UTC, когда файл был получен сервером МП (не дата записи в 1С; для чеков оплаты — дата выгрузки чека); `createdAt` — дубль `uploadedAt` (то же значение), для удобства парсеров 1С |
 
@@ -354,6 +356,7 @@ Auth: 1С — `INTEGRATION_BEARER_TOKEN`, МП — `accessToken`.
 | `actualPayment` | string/number | Факт, рубли |
 | `managerExternal1cId` | string | GUID менеджера |
 | `managerFullName` | string | ФИО для МП |
+| `originalsSendDate` | string `YYYY-MM-DD` \| null | **Опционально.** Плановая дата, до которой клиенту нужно направить оригиналы документов. МП показывает инфо-плашку с датой и красную напоминалку за 2 дня до срока. Если поле не передавать — в МП ничего не появляется, на старые версии не влияет |
 
 Частичное обновление: передаются только изменившиеся поля. Файлы в `state` **не** передаются — только через `upload`.
 

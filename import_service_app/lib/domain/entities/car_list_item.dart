@@ -42,6 +42,7 @@ final class CarListItem extends Equatable {
     this.refundAmount,
     this.createdAt,
     this.updatedAt,
+    this.originalsSendDate,
     this.financeItems = const [],
     this.vehiclePhotoUrls = const [],
     this.deliveredDocuments = const [],
@@ -93,6 +94,9 @@ final class CarListItem extends Equatable {
 
   final String? createdAt;
   final String? updatedAt;
+
+  /// Плановая дата направления оригиналов из 1С (yyyy-mm-dd), null — не задана.
+  final String? originalsSendDate;
 
   /// Только демо-seed до полной миграции UI; с API не приходит.
   final List<VehicleFinanceItem> financeItems;
@@ -182,6 +186,7 @@ final class CarListItem extends Equatable {
       refundAmount: _readAmountString(json, 'refundAmount', 'refund_amount'),
       createdAt: json['createdAt'] as String? ?? json['created_at'] as String?,
       updatedAt: json['updatedAt'] as String? ?? json['updated_at'] as String?,
+      originalsSendDate: _readTrimmedString(json, 'originalsSendDate', 'originals_send_date'),
       files: fileList,
       isArchivedOffline: json['isArchivedOffline'] == true ||
           json['is_archived_offline'] == true ||
@@ -312,6 +317,7 @@ final class CarListItem extends Equatable {
     String? refundAmount,
     String? createdAt,
     String? updatedAt,
+    String? originalsSendDate,
     List<VehicleFinanceItem>? financeItems,
     List<String>? vehiclePhotoUrls,
     List<DeliveredVehicleDocument>? deliveredDocuments,
@@ -355,6 +361,7 @@ final class CarListItem extends Equatable {
       refundAmount: refundAmount ?? this.refundAmount,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      originalsSendDate: originalsSendDate ?? this.originalsSendDate,
       financeItems: financeItems ?? this.financeItems,
       vehiclePhotoUrls: vehiclePhotoUrls ?? this.vehiclePhotoUrls,
       deliveredDocuments: deliveredDocuments ?? this.deliveredDocuments,
@@ -400,6 +407,7 @@ final class CarListItem extends Equatable {
         if (refundAmount != null) 'refundAmount': refundAmount,
         'createdAt': createdAt,
         'updatedAt': updatedAt,
+        if (originalsSendDate != null) 'originalsSendDate': originalsSendDate,
         'financeItems': financeItems.map((e) => e.toJson()).toList(),
         'vehiclePhotoUrls': vehiclePhotoUrls,
         'deliveredDocuments': deliveredDocuments.map((e) => e.toJson()).toList(),
@@ -445,6 +453,7 @@ final class CarListItem extends Equatable {
         refundAmount,
         createdAt,
         updatedAt,
+        originalsSendDate,
         financeItems,
         vehiclePhotoUrls,
         deliveredDocuments,

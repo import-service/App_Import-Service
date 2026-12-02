@@ -8,6 +8,7 @@ const { purgeExpiredClosedRequests, DEFAULT_UPLOAD_ROOT } = require('./requestDe
 const { deleteExpiredArchiveZips } = require('./requestArchive');
 const { CHAT_UPLOAD_ROOT } = require('./chatAttachmentStorage');
 const { runStoreVersionScan } = require('./storeVersionScanner');
+const { sendPlainEmail, escapeHtml } = require('./emailNotification');
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -122,6 +123,41 @@ async function runDailyOutboundAlert(fastify) {
   );
 
   fastify.log.warn({ count: stale.length, stale }, 'ONE_C_OUTBOUND_STALE_24H');
+
+  // Активный алерт письмом: пассивного блока в админке мало — туда никто не заходит.
+  const alertTo = String(
+    process.env.ONEC_ALERT_MAIL_TO || fastify.config?.smtp?.to || '',
+  ).trim();
+  if (alertTo) {
+    const rowsHtml = stale
+      .slice(0, 30)
+      .map((s) => {
+        const what = [
+          s.createPending ? `create ${Math.round(s.createHours || 0)}ч` : '',
+          s.updatePending ? `update ${Math.round(s.updateHours || 0)}ч` : '',
+        ]
+          .filter(Boolean)
+          .join(', ');
+        return `<tr><td>№${escapeHtml(String(s.requestId))}</td><td>${escapeHtml(what)}</td><td>${escapeHtml(s.status || '')}</td></tr>`;
+      })
+      .join('');
+    await sendPlainEmail(
+      fastify.config.smtp,
+      {
+        to: alertTo,
+        subject: `Импорт Сервис: не уходит в 1С — ${stale.length} заявк(и) >24ч`,
+        html:
+          `<p>Файлы/заявки не доставляются в 1С больше суток. Сервер ретраит каждый час — скорее всего проблема на стороне 1С.</p>` +
+          `<table cellpadding="6" cellspacing="0" border="1" style="border-collapse:collapse">` +
+          `<tr><th>Заявка</th><th>Что висит</th><th>Статус</th></tr>${rowsHtml}</table>` +
+          `<p>Логи: pm2 logs import-service, ошибка ONE_C_UPDATE/ONE_C_CREATE. Админка: раздел мониторинга исходящих.</p>`,
+        text: `Не уходит в 1С больше суток: ${stale.length} заявк(и): ${stale.map((s) => '№' + s.requestId).join(', ')}`,
+      },
+      fastify.log,
+    ).catch((e) => {
+      fastify.log.warn({ err: e.message }, 'outbound alert email failed');
+    });
+  }
   return { alerted: true, count: stale.length, stale };
 }
 

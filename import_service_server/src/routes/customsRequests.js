@@ -96,6 +96,7 @@ const STATE_BODY_SCHEMA = {
     actualPayment: MONEY_AMOUNT_SCHEMA,
     managerExternal1cId: { type: 'string', maxLength: 255 },
     managerFullName: { type: 'string', maxLength: 255 },
+    originalsSendDate: { type: ['string', 'null'], maxLength: 32 },
   },
 };
 
@@ -606,8 +607,8 @@ module.exports = async function customsRequestsRoutes(fastify) {
              (organization_id, external_1c_id, manager_external_1c_id, legal_entity_name, legal_email, legal_phone, legal_inn,
               individual_full_name, individual_phone, individual_snils, individual_inn, car_make, car_model, vin,
               has_sunroof, has_all_wheel_drive, imported_last_12_months, owns_other_cars,
-              previous_import_dates, owned_vehicles, comment_text, is_test, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              previous_import_dates, previous_import_note, owned_vehicles, comment_text, is_test, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             orgId,
             null,
@@ -628,6 +629,7 @@ module.exports = async function customsRequestsRoutes(fastify) {
             questionnaireDb.importedLast12Months,
             questionnaireDb.ownsOtherCars,
             questionnaireDb.previousImportDatesJson,
+            questionnaireDb.previousImportNote || null,
             questionnaireDb.ownedVehiclesJson,
             normalize(request.body.commentText) || null,
             isTestRequest ? 1 : 0,
@@ -1090,13 +1092,20 @@ module.exports = async function customsRequestsRoutes(fastify) {
         request.body.previousImportDates !== undefined ||
         request.body.ownedVehicles !== undefined ||
         request.body.importedLast12Months !== undefined ||
-        request.body.ownsOtherCars !== undefined
+        request.body.ownsOtherCars !== undefined ||
+        request.body.previousImportNote !== undefined
       ) {
         const q = questionnaireFromBody(request.body);
         const qDb = questionnaireToDbValues(q);
-        if (request.body.previousImportDates !== undefined || request.body.importedLast12Months !== undefined) {
+        if (
+          request.body.previousImportDates !== undefined ||
+          request.body.importedLast12Months !== undefined ||
+          request.body.previousImportNote !== undefined
+        ) {
           fields.push('previous_import_dates = ?');
           values.push(qDb.previousImportDatesJson);
+          fields.push('previous_import_note = ?');
+          values.push(qDb.previousImportNote || null);
           fields.push('imported_last_12_months = ?');
           values.push(qDb.importedLast12Months);
         }
@@ -1287,6 +1296,19 @@ module.exports = async function customsRequestsRoutes(fastify) {
         fields.push('manager_full_name = ?');
         values.push(normalize(b.managerFullName) || null);
         appliedColumns.push('managerFullName');
+      }
+      if (b.originalsSendDate !== undefined) {
+        const raw = normalize(b.originalsSendDate);
+        const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (raw && !m) {
+          return reply.code(400).send({
+            error: 'VALIDATION_ERROR',
+            message: 'originalsSendDate: ожидается YYYY-MM-DD или null/пусто',
+          });
+        }
+        fields.push('originals_send_date = ?');
+        values.push(m ? m[0] : null);
+        appliedColumns.push('originalsSendDate');
       }
 
       const id = data.row.id;

@@ -80,7 +80,8 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
 
   bool _hasSunroof = false;
   bool _hasAllWheelDrive = false;
-  final List<DateTime> _previousImportDates = <DateTime>[];
+  bool _importedLast12Months = false;
+  final _previousImportNoteController = TextEditingController();
   final List<_OwnedVehicleEditors> _ownedVehicles = <_OwnedVehicleEditors>[];
 
   RequestFilesPayload _files = const RequestFilesPayload(
@@ -117,7 +118,9 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
     if (f.hasSunroof || f.hasAllWheelDrive) {
       return true;
     }
-    if (f.previousImportDates.isNotEmpty || f.ownedVehicles.isNotEmpty) {
+    if (f.importedLast12Months ||
+        f.previousImportNote.trim().isNotEmpty ||
+        f.ownedVehicles.isNotEmpty) {
       return true;
     }
     return _files.hasAnyFiles;
@@ -139,7 +142,8 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
         vin: _vinController.text.trim().toUpperCase(),
         hasSunroof: _hasSunroof,
         hasAllWheelDrive: _hasAllWheelDrive,
-        previousImportDates: _previousImportDates.map(_dateToApi).toList(),
+        importedLast12Months: _importedLast12Months,
+        previousImportNote: _previousImportNoteController.text,
         ownedVehicles: _ownedVehicles
             .map(
               (e) => OwnedVehicleItem(
@@ -613,7 +617,10 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
     _commentController.text = f.comment;
     _hasSunroof = f.hasSunroof;
     _hasAllWheelDrive = f.hasAllWheelDrive;
-    _replaceImportDates(f.previousImportDates);
+    _importedLast12Months = f.importedLast12Months || f.previousImportDates.isNotEmpty;
+    _previousImportNoteController.text = f.previousImportNote.trim().isNotEmpty
+        ? f.previousImportNote
+        : f.previousImportDates.map(_legacyDateToUi).join(', ');
     _replaceOwnedVehicles(f.ownedVehicles);
     _files = RequestFilesPayload(
       passportFrontPaths: f.passportFrontPaths,
@@ -675,6 +682,7 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
     _modelController.addListener(_onAnyFieldChanged);
     _vinController.addListener(_onAnyFieldChanged);
     _commentController.addListener(_onAnyFieldChanged);
+    _previousImportNoteController.addListener(_onAnyFieldChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(RequestDraftAttachmentsSpace.ensureDraftDirectory(_draftId));
       if (widget.draftId != null) {
@@ -703,6 +711,7 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
     _modelController.removeListener(_onAnyFieldChanged);
     _vinController.removeListener(_onAnyFieldChanged);
     _commentController.removeListener(_onAnyFieldChanged);
+    _previousImportNoteController.removeListener(_onAnyFieldChanged);
     _companyNameController.dispose();
     _companyEmailController.dispose();
     _companyPhoneController.dispose();
@@ -714,6 +723,7 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
     _modelController.dispose();
     _vinController.dispose();
     _commentController.dispose();
+    _previousImportNoteController.dispose();
     _disposeOwnedVehicles();
     super.dispose();
   }
@@ -843,7 +853,7 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
                 },
               ),
               const SizedBox(height: 14),
-              _importDatesSection(s),
+              _importSection(s),
               const SizedBox(height: 14),
               _ownedVehiclesSection(s),
               const SizedBox(height: 14),
@@ -962,27 +972,11 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
     setState(() => _files = result);
   }
 
-  String _dateToApi(DateTime d) {
-    final y = d.year.toString().padLeft(4, '0');
-    final m = d.month.toString().padLeft(2, '0');
-    final day = d.day.toString().padLeft(2, '0');
-    return '$y-$m-$day';
-  }
-
-  String _dateToUi(DateTime d) {
-    final day = d.day.toString().padLeft(2, '0');
-    final m = d.month.toString().padLeft(2, '0');
-    return '$day.$m.${d.year}';
-  }
-
-  DateTime? _parseApiDate(String raw) {
+  /// Легаси-черновики хранили даты ввоза — показываем их текстом в свободном поле.
+  String _legacyDateToUi(String raw) {
     final p = raw.trim().split('-');
-    if (p.length != 3) return null;
-    final y = int.tryParse(p[0]);
-    final m = int.tryParse(p[1]);
-    final d = int.tryParse(p[2]);
-    if (y == null || m == null || d == null) return null;
-    return DateTime(y, m, d);
+    if (p.length != 3) return raw.trim();
+    return '${p[2]}.${p[1]}.${p[0]}';
   }
 
   void _disposeOwnedVehicles() {
@@ -990,12 +984,6 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
       row.dispose();
     }
     _ownedVehicles.clear();
-  }
-
-  void _replaceImportDates(List<String> raw) {
-    _previousImportDates
-      ..clear()
-      ..addAll(raw.map(_parseApiDate).whereType<DateTime>());
   }
 
   void _replaceOwnedVehicles(List<OwnedVehicleItem> items) {
@@ -1009,25 +997,6 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
       row.year.addListener(_onAnyFieldChanged);
       _ownedVehicles.add(row);
     }
-  }
-
-  Future<void> _addImportDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: now,
-      firstDate: DateTime(now.year - 15),
-      lastDate: now,
-    );
-    if (picked == null || !mounted) return;
-    final exists = _previousImportDates.any(
-      (d) => d.year == picked.year && d.month == picked.month && d.day == picked.day,
-    );
-    if (exists) return;
-    setState(() {
-      _previousImportDates.add(DateTime(picked.year, picked.month, picked.day));
-      _previousImportDates.sort();
-    });
   }
 
   void _addOwnedVehicle() {
@@ -1047,38 +1016,28 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
     );
   }
 
-  Widget _importDatesSection(JsonStringsService s) {
+  Widget _importSection(JsonStringsService s) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionLabel(s.text('requestImported12MonthsLabel')),
-        const SizedBox(height: 8),
-        for (var i = 0; i < _previousImportDates.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _dateToUi(_previousImportDates[i]),
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                ),
-                IconButton(
-                  tooltip: s.text('requestRemoveRow'),
-                  onPressed: () {
-                    setState(() => _previousImportDates.removeAt(i));
-                  },
-                  icon: const Icon(Icons.close),
-                ),
-              ],
+        _yesNoField(
+          label: s.text('requestImported12MonthsLabel'),
+          value: _importedLast12Months,
+          onChanged: (v) {
+            setState(() => _importedLast12Months = v);
+          },
+        ),
+        if (_importedLast12Months) ...[
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _previousImportNoteController,
+            maxLength: 500,
+            decoration: buildAppOutlineInputDecoration(
+              context,
+              hintText: s.text('requestPreviousImportNoteHint'),
             ),
           ),
-        OutlinedButton.icon(
-          onPressed: _addImportDate,
-          icon: const Icon(Icons.add),
-          label: Text(s.text('requestAddImportDate')),
-        ),
+        ],
       ],
     );
   }

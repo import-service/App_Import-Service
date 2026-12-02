@@ -1105,7 +1105,19 @@ class _CarRequestDetailPageState extends State<CarRequestDetailPage> {
       out.add(RequestDetailActionHintBanner(message: infoHint));
     }
 
-    if (urgentHints.isNotEmpty || infoHint != null) {
+    // Дата направления оригиналов: если ещё не горит — синяя инфо-плашка,
+    // горящая уже попала в urgentHints красным.
+    final osd = (item.originalsSendDate ?? '').trim();
+    if (osd.isNotEmpty && !originalsSendDateIsDue(osd)) {
+      if (urgentHints.isNotEmpty || infoHint != null) out.add(const Gap(10));
+      out.add(
+        RequestDetailActionHintBanner(
+          message: s.requestHintOriginalsSendDate(originalsSendDateUi(osd)),
+        ),
+      );
+    }
+
+    if (urgentHints.isNotEmpty || infoHint != null || osd.isNotEmpty) {
       out.add(const Gap(20));
     }
 
