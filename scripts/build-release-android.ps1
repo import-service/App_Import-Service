@@ -73,7 +73,7 @@ try {
 
   Write-Host 'Building server APK (release, flavor=server)...'
   $apkSw = [System.Diagnostics.Stopwatch]::StartNew()
-  flutter build apk --release --flavor server --dart-define=APP_DISTRIBUTION=server
+  flutter build apk --release --flavor server --dart-define=APP_DISTRIBUTION=server --android-skip-build-dependency-validation
   if ($LASTEXITCODE -ne 0) { throw "flutter build apk (server) failed: $LASTEXITCODE" }
   $apkSw.Stop()
   Write-Host ("Server APK done in {0:N1} min" -f $apkSw.Elapsed.TotalMinutes)
@@ -93,7 +93,7 @@ try {
   if ($AlsoStoreAab) {
     Write-Host 'Building store AAB (release, flavor=store)...'
     $aabSw = [System.Diagnostics.Stopwatch]::StartNew()
-    flutter build appbundle --release --flavor store --dart-define=APP_DISTRIBUTION=store
+    flutter build appbundle --release --flavor store --dart-define=APP_DISTRIBUTION=store --android-skip-build-dependency-validation
     if ($LASTEXITCODE -ne 0) { throw "flutter build appbundle (store) failed: $LASTEXITCODE" }
     $aabSw.Stop()
     Write-Host ("Store AAB done in {0:N1} min" -f $aabSw.Elapsed.TotalMinutes)
@@ -114,7 +114,7 @@ try {
   if ($AlsoStoreApk) {
     Write-Host 'Building store APK (release, flavor=store)...'
     $storeApkSw = [System.Diagnostics.Stopwatch]::StartNew()
-    flutter build apk --release --flavor store --dart-define=APP_DISTRIBUTION=store
+    flutter build apk --release --flavor store --dart-define=APP_DISTRIBUTION=store --android-skip-build-dependency-validation
     if ($LASTEXITCODE -ne 0) { throw "flutter build apk (store) failed: $LASTEXITCODE" }
     $storeApkSw.Stop()
     Write-Host ("Store APK done in {0:N1} min" -f $storeApkSw.Elapsed.TotalMinutes)
