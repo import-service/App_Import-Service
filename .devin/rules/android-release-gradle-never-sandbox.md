@@ -32,3 +32,15 @@ trigger: always_on
 
 - Игнорировать `cursor-sandbox-cache` в логах Gradle и «ещё раз flutter build».
 - Считать «код сломан», если сборка висит только на Gradle без compile-ошибок.
+
+## Flutter 3.50+ / AGP 9 (2026-12, v1.0.65)
+
+После автообновления Flutter SDK до 3.50.1 сборка падает: новый Flutter требует Gradle/AGP новее,
+а AGP 9 превращает deprecated DSL в ОШИБКИ. Рабочая конфигурация (проверена v65):
+
+1) Gradle wrapper 9.1.0 + AGP 9.0.1 (как в v64) — НЕ поднимать AGP до 9.1.1 (там deprecation=error для старого DSL).
+2) В `android/app/build.gradle.kts` ЗАПРЕЩЁН блок `kotlinOptions {}` — это hard error в новом KGP.
+   Вместо него в конец файла: `kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }`.
+   Блок `android {}` при этом даёт только WARNING, не ошибку — не трогать.
+3) Во все `flutter build` в `scripts/build-release-android.ps1` добавлен флаг `--android-skip-build-dependency-validation`.
+4) Миграция на newDsl/builtInKotlin НЕ работает — pub-плагины (camera и др.) несовместимы. Не пытаться.
