@@ -24,6 +24,18 @@ $remoteCmd = "set -e && cd '$RemoteDir' && tar -xzf '$remoteTgz' && npm install 
 Write-Host "SSH deploy on $SshHost" -ForegroundColor Cyan
 & ssh -o BatchMode=yes $SshHost $remoteCmd
 
+Write-Host "Security check (секреты не должны отдаваться наружу):" -ForegroundColor Cyan
+$ip = ($SshHost -split '@')[-1]
+$leaks = @()
+foreach ($t in @(@{H=$null;S='http'},@{H='157-22-173-7.sslip.io';S='http'})) {
+  foreach ($p in '/.env','/secrets/rustore_private.key','/src/config.js','/package.json','/ws-server.js') {
+    $hdr = if ($t.H) { @('-H', "Host: $($t.H)") } else { @() }
+    $code = & curl.exe -s -o NUL -m 8 -w '%{http_code}' @hdr "$($t.S)://$ip$p"
+    if ($code -eq '200') { $leaks += "$($t.S)://$ip$p (Host=$($t.H)) -> 200" }
+  }
+}
+if ($leaks.Count -gt 0) { Write-Error ("УТЕЧКА после деплоя:`n" + ($leaks -join "`n")) } else { Write-Host "OK: .env/secrets/src закрыты" -ForegroundColor Green }
+
 Write-Host "Local check:" -ForegroundColor Cyan
 try {
   $r = Invoke-WebRequest -Uri $CheckUrl -UseBasicParsing
