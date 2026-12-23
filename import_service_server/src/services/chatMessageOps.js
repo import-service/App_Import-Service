@@ -3,7 +3,7 @@ const { notifyMessageFrom1C } = require('./pushNotifications');
 const { sendUserMessageTo1C } = require('./oneCChatOut');
 const { handleDemoUserChatMessage, isDemoExternal1cId } = require('./demoFlow');
 const { mapAttachmentsIntegrationFileUrls } = require('../util/integrationFileUrl');
-const { docTypeLabel, signingOriginalDocTypes } = require('../constants/customsCatalog');
+const { docTypeLabel, signingOriginalDocTypes, STATUS_SUB_TYPE_BY_CODE } = require('../constants/customsCatalog');
 
 const MAX_TEXT = 2000;
 
@@ -307,44 +307,18 @@ async function createMessageFrom1c(fastify, {
 }
 
 /**
- * Служебное сообщение: 1С выложила/заменила оригиналы пакета на подпись.
+ * Вставка system-сообщения в чат заявки + WSS broadcast.
  * Не уходит в 1С исходящим чатом; в МП — через WSS + историю GET.
  */
-async function createSystemFilesUpdatedMessage(fastify, { requestId, changedDocTypes }) {
-  const signing = signingOriginalDocTypes(changedDocTypes);
-  if (!signing.length) {
-    return { ok: true, skipped: true };
-  }
-
+async function insertSystemChatMessage(fastify, { requestId, reqRow, bodyText, payloadJson, logTag }) {
   const id = Number(requestId);
-  const reqRow = await findRequestById(fastify.pool, id);
-  if (!reqRow) {
-    return { ok: false, error: 'NOT_FOUND' };
-  }
-
-  const names = signing.map((code) => docTypeLabel(code)).filter(Boolean);
-  const list = names.join(', ');
-  const bodyText = clipText(
-    names.length
-      ? `Обновлены документы на подпись: ${list}. Откройте заявку, чтобы скачать и подписать.`
-      : 'Обновлены документы на подпись. Откройте заявку, чтобы скачать и подписать.',
-  );
-
   const cid = uuidv4();
-  const payloadJson = {
-    attachments: [],
-    meta: {
-      kind: 'files_updated',
-      changedDocTypes: signing,
-    },
-  };
-
   const [ins] = await fastify.pool.query(
     `INSERT INTO customs_request_messages
       (request_id, author_type, user_id, direction, client_message_id, text_content, attachments_json, delivery_status)
      VALUES
       (?, 'system', NULL, 'from_1c', ?, ?, ?, NULL)`,
-    [id, cid, bodyText, jsonAttachmentsOrNull(payloadJson)],
+    [id, cid, clipText(bodyText), jsonAttachmentsOrNull(payloadJson)],
   );
 
   const newId = ins.insertId;
@@ -361,11 +335,114 @@ async function createSystemFilesUpdatedMessage(fastify, { requestId, changedDocT
         message: dto,
       });
     } catch (e) {
-      fastify.log.error(e, 'chat broadcast failed (system files_updated)');
+      fastify.log.error(e, `chat broadcast failed (system ${logTag || 'message'})`);
     }
   }
 
   return { ok: true, skipped: false, id: newId, message: dto };
+}
+
+/**
+ * Служебное сообщение: 1С выложила/заменила оригиналы пакета на подпись.
+ */
+async function createSystemFilesUpdatedMessage(fastify, { requestId, changedDocTypes }) {
+  const signing = signingOriginalDocTypes(changedDocTypes);
+  if (!signing.length) {
+    return { ok: true, skipped: true };
+  }
+
+  const id = Number(requestId);
+  const reqRow = await findRequestById(fastify.pool, id);
+  if (!reqRow) {
+    return { ok: false, error: 'NOT_FOUND' };
+  }
+
+  const names = signing.map((code) => docTypeLabel(code)).filter(Boolean);
+  const list = names.join(', ');
+  const bodyText = names.length
+    ? `Обновлены документы на подпись: ${list}. Откройте заявку, чтобы скачать и подписать.`
+    : 'Обновлены документы на подпись. Откройте заявку, чтобы скачать и подписать.';
+
+  return insertSystemChatMessage(fastify, {
+    requestId: id,
+    reqRow,
+    bodyText,
+    payloadJson: {
+      attachments: [],
+      meta: { kind: 'files_updated', changedDocTypes: signing },
+    },
+    logTag: 'files_updated',
+  });
+}
+
+const REQUEST_STATUS_LABELS = {
+  new: 'Новая',
+  on_review: 'На рассмотрении',
+  in_progress: 'В работе',
+  in_transit: 'В пути',
+  delivered: 'Доставлено',
+  closed: 'Закрыта',
+  cancelled: 'Отменена',
+};
+
+/**
+ * Служебное сообщение при смене статуса/подстатуса из 1С (state endpoint).
+ * Чат становится лентой событий заявки; в 1С обратно не уходит.
+ * Дедупликация: то же (status, statusSubType) повторно не пишем.
+ */
+async function createSystemStatusChangedMessage(fastify, {
+  requestId,
+  previousStatus,
+  previousStatusSubType,
+  status,
+  statusSubType,
+}) {
+  const next = normalize(status);
+  const nextSub = normalize(statusSubType);
+  const prev = normalize(previousStatus);
+  const prevSub = normalize(previousStatusSubType);
+  if (!next && !nextSub) return { ok: true, skipped: true };
+  if (next === prev && nextSub === prevSub) return { ok: true, skipped: true };
+  if (nextSub === 'draft') return { ok: true, skipped: true };
+
+  const id = Number(requestId);
+  const reqRow = await findRequestById(fastify.pool, id);
+  if (!reqRow) return { ok: false, error: 'NOT_FOUND' };
+
+  // Дедуп: state может приходить повторно с теми же значениями.
+  // LIKE по json-колонке не годится: MySQL приводит её к строке с пробелами
+  // после двоеточий — точная подстрока не матчится. Только JSON_EXTRACT.
+  const [dup] = await fastify.pool.query(
+    `SELECT id FROM customs_request_messages
+     WHERE request_id = ? AND author_type = 'system' AND deleted_at IS NULL
+       AND JSON_UNQUOTE(JSON_EXTRACT(attachments_json, '$.meta.kind')) = 'status_changed'
+       AND JSON_UNQUOTE(JSON_EXTRACT(attachments_json, '$.meta.statusSubType')) = ?
+     LIMIT 1`,
+    [id, nextSub],
+  );
+  if (dup.length) return { ok: true, skipped: true, dedup: true };
+
+  let label;
+  if (next === 'in_transit' && prev !== 'in_transit') {
+    label = 'Автомобиль в пути';
+  } else if (nextSub) {
+    label = STATUS_SUB_TYPE_BY_CODE[nextSub]?.label || '';
+  }
+  if (!label) {
+    label = REQUEST_STATUS_LABELS[next] || '';
+  }
+  if (!label) return { ok: true, skipped: true };
+
+  return insertSystemChatMessage(fastify, {
+    requestId: id,
+    reqRow,
+    bodyText: `Статус заявки: ${label}`,
+    payloadJson: {
+      attachments: [],
+      meta: { kind: 'status_changed', status: next, statusSubType: nextSub },
+    },
+    logTag: 'status_changed',
+  });
 }
 
 /**
@@ -763,6 +840,8 @@ async function listChatsForOrganization(pool, organizationId) {
        r.vin,
        r.external_1c_id,
        r.manager_full_name,
+       r.individual_full_name,
+       r.owner_full_name,
        lm.id AS last_message_id,
        lm.text_content AS last_text,
        lm.created_at AS last_at,
@@ -800,6 +879,7 @@ async function listChatsForOrganization(pool, organizationId) {
       carModel: row.car_model != null ? String(row.car_model) : '',
       vin: row.vin != null ? String(row.vin) : '',
       managerFullName: normalize(row.manager_full_name) || null,
+      individualFullName: normalize(row.individual_full_name) || normalize(row.owner_full_name) || null,
       external1cId: row.external_1c_id != null ? String(row.external_1c_id) : null,
       lastText: lastMessagePreviewText(row.last_text, row.last_attachments_json) || null,
       lastAt: toIsoDate(row.last_at),
@@ -898,6 +978,7 @@ module.exports = {
   createMessageFromAppManager,
   createMessageFromUser,
   createSystemFilesUpdatedMessage,
+  createSystemStatusChangedMessage,
   listChatsForOrganization,
   markReadByUser,
   markReadBy1c,

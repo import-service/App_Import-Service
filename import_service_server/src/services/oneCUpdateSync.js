@@ -43,6 +43,8 @@ async function pushCustomsRequestUpdateTo1C(fastify, requestId, options = {}) {
   const result = await submitCustomsRequestUpdateTo1CFromDb(fastify, requestId, options);
   if (result.ok) {
     await markOneCUpdateSynced(fastify.pool, requestId);
+  } else if (result.skipped && result.reason === 'NO_FILES_TO_SEND') {
+    await markOneCUpdateSynced(fastify.pool, requestId);
   } else if (!result.skipped) {
     await markOneCUpdatePending(fastify.pool, requestId, result);
   }

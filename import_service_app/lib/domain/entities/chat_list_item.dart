@@ -13,6 +13,7 @@ final class ChatListItem extends Equatable {
     this.kind = 'request',
     this.svhManagerId,
     this.managerFullName,
+    this.individualFullName,
     this.external1cId,
     this.lastText,
     this.lastAt,
@@ -24,14 +25,19 @@ final class ChatListItem extends Equatable {
   static const String orgChatId = 'org';
 
   final String requestId;
+
   /// `org` | `request` | `svh`.
   final String kind;
+
   /// Для `kind == svh` — organizations.id менеджера СВХ.
   final String? svhManagerId;
   final String carMake;
   final String carModel;
   final String vin;
   final String? managerFullName;
+
+  /// ФИО физлица-заявителя (или владельца) — заголовок чата по замечанию заказчика.
+  final String? individualFullName;
   final String? external1cId;
   final String? lastText;
   final DateTime? lastAt;
@@ -78,17 +84,23 @@ final class ChatListItem extends Equatable {
       kind: isOrg
           ? 'org'
           : isSvh
-              ? 'svh'
-              : (kindRaw.isEmpty ? 'request' : kindRaw),
+          ? 'svh'
+          : (kindRaw.isEmpty ? 'request' : kindRaw),
       svhManagerId: svhRaw == null ? null : svhRaw.toString(),
       carMake: _str(json, 'carMake', 'car_make'),
       carModel: _str(json, 'carModel', 'car_model'),
       vin: _str(json, 'vin', 'vin'),
       managerFullName: _opt(json, 'managerFullName', 'manager_full_name'),
+      individualFullName: _opt(
+        json,
+        'individualFullName',
+        'individual_full_name',
+      ),
       external1cId: _opt(json, 'external1cId', 'external_1c_id'),
       lastText: _opt(json, 'lastText', 'last_text'),
       lastAt: _dt(json['lastAt'] ?? json['last_at']),
-      unread: json['unread'] == true ||
+      unread:
+          json['unread'] == true ||
           _int(json['unreadCount'] ?? json['unread_count']) > 0,
       unreadCount: _int(json['unreadCount'] ?? json['unread_count']),
     );
@@ -116,17 +128,18 @@ final class ChatListItem extends Equatable {
 
   @override
   List<Object?> get props => [
-        requestId,
-        kind,
-        svhManagerId,
-        carMake,
-        carModel,
-        vin,
-        managerFullName,
-        external1cId,
-        lastText,
-        lastAt,
-        unread,
-        unreadCount,
-      ];
+    requestId,
+    kind,
+    svhManagerId,
+    carMake,
+    carModel,
+    vin,
+    managerFullName,
+    individualFullName,
+    external1cId,
+    lastText,
+    lastAt,
+    unread,
+    unreadCount,
+  ];
 }

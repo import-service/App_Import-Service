@@ -50,7 +50,7 @@ const {
   denyUnlessOwnsRequest,
 } = require('../util/requestOrganizationAccess');
 const { serveRequestOrChatFile } = require('../services/requestFileDownload');
-const { listChatsForOrganization } = require('../services/chatMessageOps');
+const { listChatsForOrganization, createSystemStatusChangedMessage } = require('../services/chatMessageOps');
 const { getOrgChatListPreview } = require('../services/orgChatOps');
 
 const RATING_ALLOWED_STATUSES = new Set(['delivered', 'closed']);
@@ -1371,6 +1371,15 @@ module.exports = async function customsRequestsRoutes(fastify) {
         statusSubType: updated.row.status_sub_type,
       }).catch((e) => {
         fastify.log.warn({ requestId: id, err: e.message }, 'push notify state failed');
+      });
+      createSystemStatusChangedMessage(fastify, {
+        requestId: id,
+        previousStatus: data.row.status,
+        previousStatusSubType: data.row.status_sub_type,
+        status: updated.row.status,
+        statusSubType: updated.row.status_sub_type,
+      }).catch((e) => {
+        fastify.log.warn({ requestId: id, err: e.message }, 'system chat status_changed failed');
       });
       return reply.send({
         ok: true,

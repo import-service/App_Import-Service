@@ -76,15 +76,19 @@ class ChatsTabView extends StatelessWidget {
           title: item.isOrgChat
               ? strings.orgChatTitle
               : item.isSvhChat
-                  ? (item.managerFullName?.trim().isNotEmpty == true
-                      ? item.managerFullName!.trim()
-                      : item.displayCarLine)
-                  : null,
+              ? (item.managerFullName?.trim().isNotEmpty == true
+                    ? item.managerFullName!.trim()
+                    : item.displayCarLine)
+              : (item.individualFullName?.trim().isNotEmpty == true
+                    ? item.individualFullName!.trim()
+                    : null),
           subtitle: item.isOrgChat
               ? strings.orgChatSubtitle
               : item.isSvhChat
-                  ? item.displayCarLine
-                  : null,
+              ? item.displayCarLine
+              : (item.individualFullName?.trim().isNotEmpty == true
+                    ? '${item.displayCarLine} · ${item.vin.trim()}'
+                    : null),
           onTap: () async {
             sl<RequestChatUnreadCubit>().clearUnread(item.listKey);
             if (item.isOrgChat) {
