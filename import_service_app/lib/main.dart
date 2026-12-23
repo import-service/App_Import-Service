@@ -34,67 +34,70 @@ import 'package:import_service_app/presentation/widgets/bottom_sheets/chat_push_
 import 'package:intl/date_symbol_data_local.dart';
 
 Future<void> main() async {
-  await runZonedGuarded(() async {
-    WidgetsFlutterBinding.ensureInitialized();
-    await SystemChrome.setPreferredOrientations(const [
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-    ]);
-    bootstrapLogger();
+  await runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
+      bootstrapLogger();
 
-    FlutterError.onError = (details) {
-      FlutterError.presentError(details);
-      final reporter = ClientErrorReporter.instance;
-      if (reporter != null) {
-        unawaited(
-          reporter.report(
-            message: details.exceptionAsString(),
-            stack: details.stack?.toString(),
-            tag: 'FlutterError',
-            fatal: true,
-          ),
-        );
-      }
-    };
+      FlutterError.onError = (details) {
+        FlutterError.presentError(details);
+        final reporter = ClientErrorReporter.instance;
+        if (reporter != null) {
+          unawaited(
+            reporter.report(
+              message: details.exceptionAsString(),
+              stack: details.stack?.toString(),
+              tag: 'FlutterError',
+              fatal: true,
+            ),
+          );
+        }
+      };
 
-    PlatformDispatcher.instance.onError = (error, stack) {
-      final reporter = ClientErrorReporter.instance;
-      if (reporter != null) {
-        unawaited(
-          reporter.report(
-            message: error.toString(),
-            stack: stack.toString(),
-            tag: 'PlatformDispatcher',
-            fatal: true,
-          ),
-        );
-      }
-      return true;
-    };
+      PlatformDispatcher.instance.onError = (error, stack) {
+        final reporter = ClientErrorReporter.instance;
+        if (reporter != null) {
+          unawaited(
+            reporter.report(
+              message: error.toString(),
+              stack: stack.toString(),
+              tag: 'PlatformDispatcher',
+              fatal: true,
+            ),
+          );
+        }
+        return true;
+      };
 
-    await initDependencies();
-    AppUpdateBootstrap.ensureWired();
-    await initializeDateFormatting('ru');
-    await initializeDateFormatting('zh');
+      await initDependencies();
+      AppUpdateBootstrap.ensureWired();
+      await initializeDateFormatting('ru');
+      await initializeDateFormatting('zh');
 
-    // Firebase до runApp — без getToken (GMS на cold start часто ещё не готов).
-    await sl<PushNotificationsService>().bootstrap();
+      // Firebase до runApp — без getToken (GMS на cold start часто ещё не готов).
+      await sl<PushNotificationsService>().bootstrap();
 
-    runApp(const MyApp());
+      runApp(const MyApp());
 
-    // Push после первого кадра: меньше гонки с Secure Storage / вторым engine FCM.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_startPushAfterUi());
-    });
-  }, (error, stack) {
-    // AppLog.error → ClientErrorReporter через remoteErrorSink.
-    AppLog.error(
-      'uncaught zone error',
-      tag: 'Zone',
-      error: error,
-      stackTrace: stack,
-    );
-  });
+      // Push после первого кадра: меньше гонки с Secure Storage / вторым engine FCM.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_startPushAfterUi());
+      });
+    },
+    (error, stack) {
+      // AppLog.error → ClientErrorReporter через remoteErrorSink.
+      AppLog.error(
+        'uncaught zone error',
+        tag: 'Zone',
+        error: error,
+        stackTrace: stack,
+      );
+    },
+  );
 }
 
 Future<void> _startPushAfterUi() async {
@@ -196,7 +199,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   Future<void> _showChatPushGo(PushOpenTarget target) async {
-    final ctx = appRouter.routerDelegate.navigatorKey.currentContext ??
+    final ctx =
+        appRouter.routerDelegate.navigatorKey.currentContext ??
         appScaffoldMessengerKey.currentContext;
     if (ctx == null || !ctx.mounted) {
       sl<AppFeedbackService>().show(
@@ -240,6 +244,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         // офлайн — оставляем кэш
       }
     }());
+    // Непрочитанные чаты: push мог не дойти (Xiaomi и т.п.) — точка на табе
+    // и подсветка строки подтягиваются с сервера при каждом возврате в приложение.
+    unawaited(sl<ChatListCubit>().load());
     // Менеджеры: роль могли сменить в админке — подтянуть с /auth/me и перейти в нужный shell.
     if (!isCatalogStaffSession(session)) return;
     unawaited(() async {

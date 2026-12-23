@@ -69,7 +69,19 @@ async function runHourlyOneCRetry(fastify) {
     }
   }
 
-  return { createRetries: createRows.length, updateRetries: updateRows.length };
+  let chatRetries = 0;
+  try {
+    const { retryFailedUserMessagesTo1C } = require('./oneCChatOut');
+    const chatRes = await retryFailedUserMessagesTo1C(fastify);
+    chatRetries = chatRes.retried;
+    if (chatRes.delivered) {
+      fastify.log.info(chatRes, 'hourly chat retry delivered');
+    }
+  } catch (e) {
+    fastify.log.error({ err: e.message }, 'hourly chat retry failed');
+  }
+
+  return { createRetries: createRows.length, updateRetries: updateRows.length, chatRetries };
 }
 
 async function fetchStaleOutbound(pool) {
