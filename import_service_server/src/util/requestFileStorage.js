@@ -51,7 +51,7 @@ function storageKeyForRequest(row) {
 }
 
 const CUSTOMS_REQUEST_FILE_SELECT = `
-  id, doc_type, original_name, source_file_name, source_mime_type, upload_source,
+  id, request_id, doc_type, original_name, source_file_name, source_mime_type, upload_source,
   stored_name, preview_stored_name, mime_type,
   file_size_bytes, file_url, preview_url, created_at, updated_at
 `.replace(/\s+/g, ' ');
