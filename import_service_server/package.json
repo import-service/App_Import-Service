@@ -12,6 +12,7 @@
     "node": ">=18"
   },
   "dependencies": {
+    "@devicefarmer/adbkit-apkreader": "^4.0.0",
     "@fastify/cors": "^11.0.0",
     "@fastify/jwt": "^9.0.0",
     "@fastify/multipart": "^9.2.1",

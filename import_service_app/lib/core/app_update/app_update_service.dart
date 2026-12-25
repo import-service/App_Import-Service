@@ -4,7 +4,8 @@ import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_rustore_update/flutter_rustore_update.dart' as rustore_update;
+import 'package:flutter_rustore_update/flutter_rustore_update.dart'
+    as rustore_update;
 import 'package:in_app_update/in_app_update.dart' as play_update;
 import 'package:import_service_app/core/app_update/app_distribution.dart';
 import 'package:import_service_app/core/app_update/app_install_source.dart';
@@ -26,8 +27,7 @@ const String kPlayStoreUrl =
     'https://play.google.com/store/apps/details?id=$kAndroidPackageName';
 const String kRuStoreUrl =
     'https://www.rustore.ru/catalog/app/$kAndroidPackageName';
-const String kAppStoreUrl =
-    'https://apps.apple.com/ru/app/id$kIosAppStoreId';
+const String kAppStoreUrl = 'https://apps.apple.com/ru/app/id$kIosAppStoreId';
 
 /// Снимок версий для футера профиля.
 final class AppProfileVersionInfo {
@@ -107,6 +107,20 @@ final class AppUpdateService {
           .text('appUpdateMessage')
           .replaceAll('{storeVersion}', check.storeVersion)
           .replaceAll('{localVersion}', check.localVersion);
+      // Серверный APK — только для server-сборки, установленной не из стора:
+      // сторовые бинарники переподписаны магазином, поверх них APK не встанет.
+      final installSource = Platform.isAndroid
+          ? await AppInstallSource.resolve()
+          : (kind: AppInstallSourceKind.unknown, installerPackage: null);
+      final showServerApkButton =
+          Platform.isAndroid &&
+          AppDistribution.isServer &&
+          installSource.kind == AppInstallSourceKind.unknown;
+      _dbg(
+        'serverApkButton=$showServerApkButton '
+        'distribution=${AppDistribution.channel} '
+        'installSource=${installSource.kind.name}',
+      );
       final choice = await showDialog<String>(
         context: ctx,
         useRootNavigator: true,
@@ -119,12 +133,12 @@ final class AppUpdateService {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (Platform.isAndroid)
+                if (showServerApkButton)
                   FilledButton.tonal(
                     onPressed: () => Navigator.of(dialogCtx).pop('server'),
                     child: Text(strings.text('appUpdateViaServer')),
                   ),
-                if (Platform.isAndroid) const SizedBox(height: 8),
+                if (showServerApkButton) const SizedBox(height: 8),
                 FilledButton(
                   onPressed: () => Navigator.of(dialogCtx).pop('store'),
                   child: Text(strings.text('appUpdateViaStore')),
@@ -166,7 +180,8 @@ final class AppUpdateService {
   Future<bool> isServerApkPublished() => _serverApk.isServerApkPublished();
 
   /// Манифест APK с сервера (для подписи версии в профиле).
-  Future<AndroidServerApkInfo?> fetchServerApkInfo() => _serverApk.fetchManifest();
+  Future<AndroidServerApkInfo?> fetchServerApkInfo() =>
+      _serverApk.fetchManifest();
 
   /// Версии для футера профиля: локальная + сторы (+ server APK только Android).
   Future<AppProfileVersionInfo> loadProfileVersionInfo() async {
@@ -224,7 +239,12 @@ final class AppUpdateService {
       _serverApk.isServerNewerThanInstalled();
 
   /// Скачать APK с сервера с прогрессом, проверить размер/sha, открыть установщик.
-  Future<void> installFromServer(BuildContext? context) async {
+  /// [skipVersionRecheck] — ручной сценарий из профиля, где пользователь
+  /// осознанно подтвердил установку той же/более старой версии.
+  Future<void> installFromServer(
+    BuildContext? context, {
+    bool skipVersionRecheck = false,
+  }) async {
     if (kIsWeb || !Platform.isAndroid) return;
     if (_serverInstallInFlight) return;
     _serverInstallInFlight = true;
@@ -245,7 +265,8 @@ final class AppUpdateService {
       if (!dialogOpen) return;
       dialogOpen = false;
       final navCtx = _dialogContext(context);
-      if (navCtx != null && Navigator.of(navCtx, rootNavigator: true).canPop()) {
+      if (navCtx != null &&
+          Navigator.of(navCtx, rootNavigator: true).canPop()) {
         Navigator.of(navCtx, rootNavigator: true).pop();
       }
     }
@@ -288,8 +309,8 @@ final class AppUpdateService {
                       final frac = (total != null && total > 0)
                           ? (p.received / total).clamp(0.0, 1.0)
                           : null;
-                      final receivedMb =
-                          (p.received / (1024 * 1024)).toStringAsFixed(1);
+                      final receivedMb = (p.received / (1024 * 1024))
+                          .toStringAsFixed(1);
                       final totalMb = total != null && total > 0
                           ? (total / (1024 * 1024)).toStringAsFixed(1)
                           : '…';
@@ -300,19 +321,19 @@ final class AppUpdateService {
                       final status = p.verifying
                           ? strings.text('appUpdateServerVerifying')
                           : p.connecting
-                              ? strings.text('appUpdateServerConnecting')
-                              : strings.text('appUpdateServerDownloadingStatus');
+                          ? strings.text('appUpdateServerConnecting')
+                          : strings.text('appUpdateServerDownloadingStatus');
                       final line = p.verifying
                           ? status
                           : strings
-                              .text('appUpdateServerProgress')
-                              .replaceAll('{received}', receivedMb)
-                              .replaceAll('{total}', totalMb)
-                              .replaceAll('{percent}', pct);
+                                .text('appUpdateServerProgress')
+                                .replaceAll('{received}', receivedMb)
+                                .replaceAll('{total}', totalMb)
+                                .replaceAll('{percent}', pct);
                       final barValue =
                           (p.verifying || p.connecting || frac == null)
-                              ? null
-                              : frac;
+                          ? null
+                          : frac;
                       return Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -326,9 +347,7 @@ final class AppUpdateService {
                             Text(
                               '$pctValue%',
                               textAlign: TextAlign.center,
-                              style: Theme.of(dCtx)
-                                  .textTheme
-                                  .headlineMedium
+                              style: Theme.of(dCtx).textTheme.headlineMedium
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ],
@@ -406,6 +425,25 @@ final class AppUpdateService {
         },
       );
       await closeDialog();
+
+      // Гонка с фоновым автообновлением стора: пока качался APK, версия
+      // могла уже обновиться. Перечитываем локальную версию перед установкой.
+      if (!skipVersionRecheck) {
+        final localNow = await PackageInfo.fromPlatform();
+        final localBuildNow = int.tryParse(localNow.buildNumber) ?? 0;
+        final serverBuild = manifest?.versionCode;
+        if (serverBuild != null && localBuildNow >= serverBuild) {
+          _dbg(
+            'skip install: local $localBuildNow >= server $serverBuild '
+            '(updated in background?)',
+          );
+          _feedback(
+            strings: strings.text('appUpdateServerAlreadyCurrent'),
+            kind: AppFeedbackKind.success,
+          );
+          return;
+        }
+      }
 
       // Повторная проверка на случай, если разрешение сняли во время скачивания.
       final stillAllowed = await ApkInstaller.canRequestPackageInstalls();
@@ -564,8 +602,12 @@ final class AppUpdateService {
         useRootNavigator: true,
         barrierDismissible: false,
         builder: (dCtx) => AlertDialog(
-          title: Text(strings.text('appUpdateServerNeedInstallPermissionTitle')),
-          content: Text(strings.text('appUpdateServerNeedInstallPermissionBody')),
+          title: Text(
+            strings.text('appUpdateServerNeedInstallPermissionTitle'),
+          ),
+          content: Text(
+            strings.text('appUpdateServerNeedInstallPermissionBody'),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dCtx).pop(false),
@@ -733,7 +775,9 @@ final class AppUpdateService {
     _dbg('performUpdate start platform=${Platform.operatingSystem}');
     if (Platform.isIOS) {
       _dbg('ios → open App Store only');
-      _feedback(strings: sl<JsonStringsService>().text('appUpdateOpeningStore'));
+      _feedback(
+        strings: sl<JsonStringsService>().text('appUpdateOpeningStore'),
+      );
       await _openExternalUrl(kAppStoreUrl);
       return;
     }
@@ -873,15 +917,14 @@ final class AppUpdateService {
       }
 
       _playInstallSub?.cancel();
-      _playInstallSub = play_update.InAppUpdate.installUpdateListener.listen(
-        (status) {
-          _dbg('Play installStatus=$status');
-          if (status == play_update.InstallStatus.downloaded) {
-            unawaited(_completePlayFlexible(context));
-          }
-        },
-        onError: (Object e) => _dbg('Play install listener error: $e'),
-      );
+      _playInstallSub = play_update.InAppUpdate.installUpdateListener.listen((
+        status,
+      ) {
+        _dbg('Play installStatus=$status');
+        if (status == play_update.InstallStatus.downloaded) {
+          unawaited(_completePlayFlexible(context));
+        }
+      }, onError: (Object e) => _dbg('Play install listener error: $e'));
 
       _dbg('Play startFlexibleUpdate…');
       final result = await play_update.InAppUpdate.startFlexibleUpdate();
@@ -960,8 +1003,7 @@ final class AppUpdateService {
       var sawProgress = false;
 
       _rustoreStateSub?.cancel();
-      _rustoreStateSub =
-          rustore_update.RustoreUpdateClient.stateStream.listen(
+      _rustoreStateSub = rustore_update.RustoreUpdateClient.stateStream.listen(
         (state) {
           final status = state.installStatusValue;
           final err = state.installError;
@@ -1104,8 +1146,10 @@ final class AppUpdateService {
     final ok = await canLaunchUrl(uri);
     _dbg('canLaunchUrl=$ok');
     if (ok) {
-      final launched =
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
       _dbg('launchUrl result=$launched');
     }
   }
@@ -1184,6 +1228,7 @@ final class _ServerApkProgress {
   final int received;
   final int? total;
   final bool verifying;
+
   /// До первого байта / манифеста — диалог не «пустой».
   final bool connecting;
 }

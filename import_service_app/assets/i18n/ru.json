@@ -139,6 +139,7 @@
   "appUpdateServerSameOrOlderBody": "На сервере версия {server}, у вас уже {local}. Всё равно скачать и установить?",
   "appUpdateServerSameOrOlderConfirm": "Скачать",
   "appUpdateServerSameOrOlderCancel": "Отмена",
+  "appUpdateServerAlreadyCurrent": "У вас уже установлена актуальная версия — обновление не требуется",
   "innLabelLegal": "ИНН",
   "innLabelIp": "ИНН",
   "innLabelPerson": "ИНН",

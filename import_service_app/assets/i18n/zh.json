@@ -441,6 +441,7 @@
   "appUpdateServerSameOrOlderBody": "服务器版本为 {server}，您当前已是 {local}。仍要下载并安装吗？",
   "appUpdateServerSameOrOlderConfirm": "下载",
   "appUpdateServerSameOrOlderCancel": "取消",
+  "appUpdateServerAlreadyCurrent": "您已安装最新版本，无需更新",
   "requestMediaDownloadButton": "下载",
   "requestMediaShareButton": "分享",
   "requestMediaActionFailed": "无法保存或发送文件",

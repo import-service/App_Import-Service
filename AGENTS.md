@@ -66,3 +66,12 @@ Subagent/Task — только после утверждённого плана 
 ## Git
 
 Один репозиторий, push из корня. Commit/push — только по просьбе пользователя.
+
+
+## RedMobi CRM (обязательно)
+
+- заказ (lead): **id 97** (CRM)
+- проект: **id 56**, префикс задач **IS**, project_folder `D:\Projects\import_servis`
+- API и токен: глобальные правила `redmobi-crm-always` / `redmobi-agent-tasks` (`C:\Users\nykolay\.devin\rules\`); токен — `D:\Projects\_local_stack\secrets\freelance-agent.env`
+- новая работа по проекту = задача IS-N в CRM (см. глобальное правило redmobi-agent-tasks)
+- пользователь сообщил «деньги пришли / оплата прошла» → СРАЗУ внести платёж `POST /leads/97/payments {amount, invoice_id, paid_at}`, перечитать счёт (статус paid) и назвать id платежа; сданную задачу закрыть `PATCH /tasks/:id/move {status: done}`. Не ждать отдельной просьбы.

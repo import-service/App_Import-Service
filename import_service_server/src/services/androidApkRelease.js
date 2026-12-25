@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
+const ApkReader = require('@devicefarmer/adbkit-apkreader');
 
 const APK_DIR = path.join(process.cwd(), 'uploads', 'app-releases');
 const APK_FILE_NAME = 'import-service-latest.apk';
@@ -38,6 +39,37 @@ async function fileExists(p) {
 
 function sha256OfBuffer(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+/**
+ * Читает versionCode/versionName из бинарного манифеста самого APK и сверяет
+ * с заявленными при публикации. Защита от рассинхрона «метаданные новые,
+ * бинарник старый» — инцидент 1.0.66 поверх файла 1.0.39 (25.12.2026).
+ */
+async function assertApkBinaryMatches(filePath, versionCode, versionName) {
+  let binary;
+  try {
+    const reader = await ApkReader.open(filePath);
+    binary = await reader.readManifest();
+  } catch (e) {
+    throw new Error(
+      `VALIDATION_ERROR: не удалось прочитать манифест внутри APK: ${e.message}`,
+    );
+  }
+  const binCode = Number(binary.versionCode);
+  if (binCode !== versionCode) {
+    throw new Error(
+      `VALIDATION_ERROR: внутри APK versionCode=${binCode} (versionName=${binary.versionName}), ` +
+        `а публикуется ${versionCode} — файл не соответствует версии, публикация отменена`,
+    );
+  }
+  const name = String(versionName || '').trim();
+  if (name && binary.versionName && String(binary.versionName) !== name) {
+    throw new Error(
+      `VALIDATION_ERROR: внутри APK versionName=${binary.versionName}, ` +
+        `а публикуется ${name} — публикация отменена`,
+    );
+  }
 }
 
 /**
@@ -242,6 +274,12 @@ async function publishApkBuffer(buffer, meta) {
   await ensureDir();
   const tmpPath = `${APK_PATH}.tmp`;
   await fsp.writeFile(tmpPath, buffer);
+  try {
+    await assertApkBinaryMatches(tmpPath, versionCode, versionName);
+  } catch (e) {
+    await fsp.unlink(tmpPath).catch(() => {});
+    throw e;
+  }
   await fsp.rename(tmpPath, APK_PATH);
 
   const sha256 = sha256OfBuffer(buffer);
@@ -287,6 +325,8 @@ async function publishApkFromPath(sourcePath, meta) {
   }
 
   const changelog = normalizeChangelog(meta.changelog);
+  const versionNameEarly = String(meta.versionName || '').trim() || null;
+  await assertApkBinaryMatches(sourcePath, versionCode, versionNameEarly);
 
   await ensureDir();
   const absSource = path.resolve(sourcePath);

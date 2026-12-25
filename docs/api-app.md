@@ -299,7 +299,7 @@ Push `request_files_update` — после upload от 1С; в `data.changedDocT
 
 Список чатов организации (МП, вкладка «Чаты»). Auth: JWT пользователя.
 
-Успех: `{ items: [{ kind, requestId, carMake, carModel, vin, managerFullName, external1cId, lastText, lastAt, unread, unreadCount }] }`.
+Успех: `{ items: [{ kind, requestId, carMake, carModel, vin, managerFullName, individualFullName, external1cId, lastText, lastAt, unread, unreadCount }] }`. `individualFullName` — ФИО физлица-заявителя (или владельца), в МП выводится заголовком чата.
 
 Первая строка — общий чат организации (`kind: "org"`, `requestId: "org"`), далее чаты заявок (`kind: "request"`).
 

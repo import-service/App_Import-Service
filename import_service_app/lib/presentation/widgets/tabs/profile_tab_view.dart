@@ -3,6 +3,8 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:import_service_app/core/app_update/app_distribution.dart';
+import 'package:import_service_app/core/app_update/app_install_source.dart';
 import 'package:import_service_app/core/app_update/app_update_service.dart';
 import 'package:import_service_app/core/auth/auth_session_controller.dart';
 import 'package:import_service_app/core/di/injection_container.dart';
@@ -139,6 +141,13 @@ class _ProfileTabViewState extends State<ProfileTabView> {
     }
     try {
       final snap = await sl<AppUpdateService>().loadProfileVersionInfo();
+      // Кнопка серверного APK — только в server-сборке, не установленной
+      // из магазина: сторовой бинарник переподписан, APK поверх не встанет.
+      var serverApkAllowed = _isAndroid && AppDistribution.isServer;
+      if (serverApkAllowed) {
+        final source = await AppInstallSource.resolve();
+        serverApkAllowed = source.kind == AppInstallSourceKind.unknown;
+      }
       if (!mounted) return;
       setState(() {
         _versionLabel = snap.localLabel;
@@ -147,7 +156,8 @@ class _ProfileTabViewState extends State<ProfileTabView> {
         _ruStoreVersionLabel = _isAndroid ? snap.ruStoreLabel : null;
         _appStoreVersionLabel = _isIos ? snap.appStoreLabel : null;
         _serverApkAvailable =
-            _isAndroid && (snap.serverApkLabel?.trim().isNotEmpty ?? false);
+            serverApkAllowed &&
+            (snap.serverApkLabel?.trim().isNotEmpty ?? false);
       });
     } catch (e, st) {
       AppLog.error(
@@ -207,7 +217,10 @@ class _ProfileTabViewState extends State<ProfileTabView> {
         final confirmed = await _confirmSameOrOlderInstall();
         if (!confirmed || !mounted) return;
       }
-      await sl<AppUpdateService>().installFromServer(context);
+      await sl<AppUpdateService>().installFromServer(
+        context,
+        skipVersionRecheck: true,
+      );
       if (!mounted) return;
       await _loadVersions();
     } finally {

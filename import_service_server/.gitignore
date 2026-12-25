@@ -1,4 +1,5 @@
 node_modules/
+uploads/
 web/*
 !web/index.html
 tmp_*.json
