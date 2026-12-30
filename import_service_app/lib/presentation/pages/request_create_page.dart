@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dartz/dartz.dart' show Either;
 import 'package:flutter/material.dart';
 import 'package:import_service_app/core/themes/app_theme.dart';
+import 'package:import_service_app/core/ui/app_ui_version.dart';
 import 'package:flutter/services.dart';
 import 'package:import_service_app/core/auth/auth_session_controller.dart';
 import 'package:import_service_app/core/auth/session_lost_handler.dart';
@@ -950,7 +951,7 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         border: Border.all(color: AppTheme.requestCardBorder),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppUiVersion.isV2 ? 19 : 14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1110,14 +1111,17 @@ class _RequestCreatePageState extends State<RequestCreatePage> {
     required Color tint,
     required List<Widget> children,
   }) {
+    final isV2 = AppUiVersion.isV2;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      padding: EdgeInsets.fromLTRB(isV2 ? 16 : 12, isV2 ? 16 : 12, isV2 ? 16 : 12, 8),
       decoration: BoxDecoration(
-        color: tint,
-        borderRadius: BorderRadius.circular(12),
+        color: isV2 ? AppTheme.cardBackground : tint,
+        borderRadius: BorderRadius.circular(isV2 ? 19 : 12),
         border: Border.all(
-          color: AppTheme.primaryBlue.withValues(alpha: 0.22),
+          color: isV2
+              ? AppTheme.primaryBlue.withValues(alpha: 0.12)
+              : AppTheme.primaryBlue.withValues(alpha: 0.22),
         ),
       ),
       child: Column(

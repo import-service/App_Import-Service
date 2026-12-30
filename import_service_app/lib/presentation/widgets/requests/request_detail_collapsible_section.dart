@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:import_service_app/core/di/injection_container.dart';
 import 'package:import_service_app/core/themes/app_theme.dart';
+import 'package:import_service_app/core/ui/app_ui_version.dart';
 import 'package:import_service_app/data/local/request_detail_section_prefs.dart';
 
 /// Сворачиваемая секция: persist, urgent, бейджи new/changed.
@@ -157,7 +158,7 @@ class _RequestDetailCollapsibleSectionState
     }
 
     final theme = Theme.of(context);
-    const radius = 14.0;
+    final radius = AppUiVersion.isV2 ? 19.0 : 14.0;
     final urgent = widget.needsAction;
     final attention = urgent || widget.newCount > 0 || widget.hasChanged;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -168,7 +169,9 @@ class _RequestDetailCollapsibleSectionState
         ? AppTheme.accentRed.withValues(alpha: 0.55)
         : attention
             ? _changedAmber.withValues(alpha: 0.65)
-            : AppTheme.primaryBlue.withValues(alpha: 0.6);
+            : AppTheme.primaryBlue.withValues(
+                alpha: AppUiVersion.isV2 ? 0.18 : 0.6,
+              );
     final roundedClip = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
     );

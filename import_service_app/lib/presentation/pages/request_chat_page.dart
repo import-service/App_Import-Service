@@ -10,6 +10,7 @@ import 'package:import_service_app/core/di/injection_container.dart';
 import 'package:import_service_app/core/i18n/json_strings_service.dart';
 import 'package:import_service_app/core/push/chat_screen_presence.dart';
 import 'package:import_service_app/core/themes/app_theme.dart';
+import 'package:import_service_app/core/ui/app_ui_version.dart';
 import 'package:import_service_app/core/themes/request_status_list_style.dart';
 import 'package:import_service_app/core/ui/app_feedback_kind.dart';
 import 'package:import_service_app/core/ui/app_feedback_service.dart';
@@ -49,8 +50,8 @@ class RequestChatPage extends StatelessWidget {
     final session = sl<AuthSessionController>();
     final resolvedSvhManagerId = isSvhChat
         ? (svhManagerId?.trim().isNotEmpty == true
-            ? svhManagerId!.trim()
-            : (session.userId?.toString() ?? ''))
+              ? svhManagerId!.trim()
+              : (session.userId?.toString() ?? ''))
         : null;
     final presenceKey = isSvhChat
         ? 'svh:$requestId:${resolvedSvhManagerId ?? ''}'
@@ -152,8 +153,8 @@ class _RequestChatViewState extends State<_RequestChatView> {
         final title = widget.isOrgChat
             ? s.orgChatTitle
             : widget.isSvhChat
-                ? s.text('svhChatPageTitle')
-                : s.chatPageTitle;
+            ? s.text('svhChatPageTitle')
+            : s.chatPageTitle;
         if (cstate.isLoading) {
           return Scaffold(
             backgroundColor: AppTheme.pageBackground,
@@ -202,10 +203,7 @@ class _RequestChatViewState extends State<_RequestChatView> {
                       loc: loc,
                     ),
                   ),
-                  _inputBar(
-                    context: context,
-                    cstate: cstate,
-                  ),
+                  _inputBar(context: context, cstate: cstate),
                 ],
               ),
             );
@@ -218,7 +216,9 @@ class _RequestChatViewState extends State<_RequestChatView> {
   PreferredSizeWidget _chatAppBar(BuildContext context, String title) {
     return AppBar(
       centerTitle: true,
-      backgroundColor: AppTheme.accentRed,
+      backgroundColor: AppUiVersion.isV2
+          ? AppTheme.primaryBlue
+          : AppTheme.accentRed,
       foregroundColor: AppTheme.white,
       surfaceTintColor: Colors.transparent,
       leading: IconButton(
@@ -279,12 +279,7 @@ class _RequestChatViewState extends State<_RequestChatView> {
           ),
         );
       }
-      children.add(
-        _ChatBubble(
-          message: m,
-          loc: loc,
-        ),
-      );
+      children.add(_ChatBubble(message: m, loc: loc));
     }
     return ListView(
       controller: _scroll,
@@ -335,8 +330,8 @@ class _RequestChatViewState extends State<_RequestChatView> {
                         onDeleted: cstate.isSending
                             ? null
                             : () => context
-                                .read<RequestChatCubit>()
-                                .removePendingAttachment(a),
+                                  .read<RequestChatCubit>()
+                                  .removePendingAttachment(a),
                       );
                     },
                   ),
@@ -357,7 +352,8 @@ class _RequestChatViewState extends State<_RequestChatView> {
                             Icons.attach_file_outlined,
                             color: AppTheme.textSecondary,
                           ),
-                    onPressed: (cstate.isSending || cstate.isUploadingAttachment)
+                    onPressed:
+                        (cstate.isSending || cstate.isUploadingAttachment)
                         ? null
                         : () => _pickAttachment(context),
                     tooltip: s.text('chatAttachTooltip'),
@@ -376,16 +372,22 @@ class _RequestChatViewState extends State<_RequestChatView> {
                           vertical: 10,
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(
+                            AppUiVersion.isV2 ? 13 : 10,
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(
+                            AppUiVersion.isV2 ? 13 : 10,
+                          ),
                           borderSide: BorderSide(
                             color: AppTheme.requestCardBorder,
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(
+                            AppUiVersion.isV2 ? 13 : 10,
+                          ),
                           borderSide: BorderSide(
                             color: AppTheme.inputOutlineGray,
                             width: 1.2,
@@ -438,9 +440,9 @@ class _RequestChatViewState extends State<_RequestChatView> {
       return;
     }
     await context.read<RequestChatCubit>().addLocalFileAttachment(
-          filePath: path,
-          fileName: f.name,
-        );
+      filePath: path,
+      fileName: f.name,
+    );
   }
 
   void _submit(BuildContext context, RequestChatState cstate) {
@@ -531,10 +533,7 @@ CarListItem? _findItem(List<CarListItem> items, String id) {
 }
 
 class _ChatBubble extends StatelessWidget {
-  const _ChatBubble({
-    required this.message,
-    required this.loc,
-  });
+  const _ChatBubble({required this.message, required this.loc});
 
   final ChatMessage message;
   final String loc;
@@ -547,24 +546,21 @@ class _ChatBubble extends StatelessWidget {
     final t = Theme.of(context);
     final isOut = !message.isFrom1c;
     final align = isOut ? Alignment.centerRight : Alignment.centerLeft;
+    final bubbleRadius = AppUiVersion.isV2 ? 16.0 : 12.0;
     final inDecoration = BoxDecoration(
       color: AppTheme.cardBackground,
       border: Border.all(color: AppTheme.requestCardBorder, width: 0.5),
-      borderRadius: const BorderRadius.all(
-        Radius.circular(12),
-      ),
+      borderRadius: BorderRadius.all(Radius.circular(bubbleRadius)),
     );
     final outDecoration = BoxDecoration(
       color: AppTheme.chatOutgoingBubbleBg,
-      borderRadius: const BorderRadius.all(
-        Radius.circular(12),
-      ),
+      borderRadius: BorderRadius.all(Radius.circular(bubbleRadius)),
     );
     final time = _formatTime(message.createdAt, loc);
     final senderLabel = message.isFrom1c
         ? (message.senderName?.trim().isNotEmpty == true
-            ? message.senderName!.trim()
-            : null)
+              ? message.senderName!.trim()
+              : null)
         : null;
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 2),
@@ -575,8 +571,9 @@ class _ChatBubble extends StatelessWidget {
             maxWidth: MediaQuery.sizeOf(context).width * 0.8,
           ),
           child: Column(
-            crossAxisAlignment:
-                isOut ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            crossAxisAlignment: isOut
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
               if (senderLabel != null)
@@ -594,8 +591,10 @@ class _ChatBubble extends StatelessWidget {
               DecoratedBox(
                 decoration: isOut ? outDecoration : inDecoration,
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   child: Column(
                     crossAxisAlignment: isOut
                         ? CrossAxisAlignment.end
@@ -643,9 +642,9 @@ class _ChatBubble extends StatelessWidget {
                                         // Material 3 иногда тянет underline из DefaultTextStyle.
                                         textHeightBehavior:
                                             const TextHeightBehavior(
-                                          applyHeightToFirstAscent: false,
-                                          applyHeightToLastDescent: false,
-                                        ),
+                                              applyHeightToFirstAscent: false,
+                                              applyHeightToLastDescent: false,
+                                            ),
                                       ),
                                     ),
                                   ],
@@ -702,10 +701,7 @@ class _ChatBubble extends StatelessWidget {
 }
 
 class _SystemChatNotice extends StatelessWidget {
-  const _SystemChatNotice({
-    required this.message,
-    required this.loc,
-  });
+  const _SystemChatNotice({required this.message, required this.loc});
 
   final ChatMessage message;
   final String loc;
