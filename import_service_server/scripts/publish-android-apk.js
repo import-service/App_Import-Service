@@ -2,7 +2,7 @@
 /**
  * Опубликовать APK уже лежащий на диске сервера (после scp).
  * Usage:
- *   node scripts/publish-android-apk.js --file /path/to.apk --versionCode 34 [--versionName 1.0.34] [--changelog "..."] [--changelogBase64 ...]
+ *   node scripts/publish-android-apk.js --file /path/to.apk --versionCode 34 [--versionName 1.0.34] [--channel v1|v2] [--changelog "..."] [--changelogBase64 ...]
  */
 const path = require('path');
 
@@ -10,6 +10,7 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const {
   apkPath,
+  normalizeChannel,
   publishApkFromPath,
   getStatusDto,
 } = require('../src/services/androidApkRelease');
@@ -35,13 +36,19 @@ function resolveChangelog() {
 }
 
 async function main() {
-  const versionCode = Number(argValue('--versionCode'));
+  const rawChannel = argValue('--channel');
+  if (rawChannel === null && process.argv.includes('--channel')) {
+    throw new Error('VALIDATION_ERROR: неизвестный канал APK (ожидается v1 или v2)');
+  }
+  const channel = normalizeChannel(rawChannel);
+  const rawVersionCode = argValue('--versionCode');
+  const versionCode = channel === 'v2' ? rawVersionCode : Number(rawVersionCode);
   const versionName = argValue('--versionName') || undefined;
   const changelog = resolveChangelog();
-  const file = argValue('--file') || apkPath();
+  const file = argValue('--file') || apkPath(channel);
   const noEmail = process.argv.includes('--noEmail');
 
-  if (!Number.isFinite(versionCode) || versionCode < 1) {
+  if (channel === 'v1' && (!Number.isFinite(versionCode) || versionCode < 1)) {
     console.error('Need --versionCode <int>');
     process.exit(1);
   }
@@ -50,9 +57,9 @@ async function main() {
     versionCode,
     versionName,
     changelog,
-  });
+  }, channel);
   const publicBase = process.env.PUBLIC_BASE_URL || config.publicBaseUrl || '';
-  const dto = await getStatusDto(publicBase);
+  const dto = await getStatusDto(publicBase, channel);
   console.log(JSON.stringify({ ok: true, manifest, status: dto }, null, 2));
 
   if (noEmail) {

@@ -70,6 +70,11 @@ flutter:
     - assets/i18n/
     - assets/images/
     - assets/fonts/Roboto-Regular.ttf
+    - assets/fonts/Onest-OFL.txt
+  fonts:
+    - family: Onest
+      fonts:
+        - asset: assets/fonts/Onest.ttf
 
 flutter_launcher_icons:
   android: true

@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:import_service_app/core/constants/api_config.dart';
 import 'package:import_service_app/core/logging/app_log.dart';
+import 'package:import_service_app/core/ui/app_ui_version.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -49,10 +50,13 @@ final class AndroidServerApkClient {
 
   final Dio _dio;
 
+  static String get _manifestPath =>
+      AppUiVersion.isV2 ? 'app/android-apk/v2' : 'app/android-apk';
+
   Future<AndroidServerApkInfo?> fetchManifest() async {
     if (kIsWeb || !Platform.isAndroid) return null;
     try {
-      final response = await _dio.get<dynamic>('app/android-apk');
+      final response = await _dio.get<dynamic>(_manifestPath);
       final data = response.data;
       if (data is! Map) return null;
       final map = data.map((k, v) => MapEntry(k.toString(), v));
@@ -175,6 +179,6 @@ final class AndroidServerApkClient {
     final base = ApiConfig.baseUrl.trim();
     final u = Uri.parse(base.endsWith('/') ? base : '$base/');
     // base уже …/api/ → относительный download path
-    return u.resolve('app/android-apk/download').toString();
+    return u.resolve('$_manifestPath/download').toString();
   }
 }

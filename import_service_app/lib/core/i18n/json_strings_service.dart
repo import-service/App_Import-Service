@@ -39,6 +39,24 @@ final class JsonStringsService {
   String get notClientYet => text('notClientYet');
   String get submitRequestButton => text('submitRequestButton');
 
+  String get v2LoginTitle => text('v2LoginTitle');
+  String get v2LoginSubtitle => text('v2LoginSubtitle');
+  String get v2LoginEmail => text('v2LoginEmail');
+  String get v2ShowPassword => text('v2ShowPassword');
+  String get v2HidePassword => text('v2HidePassword');
+  String get v2CarsAll => text('v2CarsAll');
+  String get v2CarsDelivered => text('v2CarsDelivered');
+  String get v2CarsSearch => text('v2CarsSearch');
+  String v2CarRequestNumber(String number) =>
+      text('v2CarRequestNumber').replaceAll('{number}', number);
+  String get v2ChatsSearch => text('v2ChatsSearch');
+  String get v2ChatsByRequest => text('v2ChatsByRequest');
+  String get v2ContactManager => text('v2ContactManager');
+  String get v2ProfileTitle => text('v2ProfileTitle');
+  String get v2WriteToManager => text('v2WriteToManager');
+  String get v2ProfileTheme => text('v2ProfileTheme');
+  String get v2LogoutDemo => text('v2LogoutDemo');
+
   String get settingsTitle => text('settingsTitle');
   String get languagePickerTitle => text('languagePickerTitle');
   String get languageRussian => text('languageRussian');

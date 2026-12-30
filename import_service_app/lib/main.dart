@@ -22,10 +22,12 @@ import 'package:import_service_app/core/push/push_request_handler.dart';
 import 'package:import_service_app/core/push/request_remote_update.dart';
 import 'package:import_service_app/core/themes/app_theme.dart';
 import 'package:import_service_app/core/themes/app_theme_mode.dart';
+import 'package:import_service_app/core/themes/app_theme_v2.dart';
 import 'package:import_service_app/core/ui/app_feedback_kind.dart';
 import 'package:import_service_app/core/ui/app_feedback_service.dart';
 import 'package:import_service_app/core/ui/app_phone_width_scope.dart';
 import 'package:import_service_app/core/ui/app_scaffold_messenger_key.dart';
+import 'package:import_service_app/core/ui/app_ui_version.dart';
 import 'package:import_service_app/presentation/bloc/request_attention/request_attention_cubit.dart';
 import 'package:import_service_app/presentation/bloc/chat_list/chat_list_cubit.dart';
 import 'package:import_service_app/presentation/bloc/request_chat_unread/request_chat_unread_cubit.dart';
@@ -285,8 +287,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               },
               onGenerateTitle: (_) => sl<JsonStringsService>().appTitle,
               debugShowCheckedModeBanner: false,
-              theme: AppTheme.light(),
-              darkTheme: AppTheme.dark(),
+              theme: AppUiVersion.isV2 ? AppThemeV2.light() : AppTheme.light(),
+              darkTheme: AppUiVersion.isV2
+                  ? AppThemeV2.dark()
+                  : AppTheme.dark(),
               themeMode: themeMode,
               locale: locale,
               localeResolutionCallback: (locale, supportedLocales) {

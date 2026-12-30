@@ -20,6 +20,7 @@ globs: import_service_server/**
 
 ## Эталон
 
+- Серверные APK: `androidApkRelease.js` хранит v1 в `uploads/app-releases`, v2 — в `uploads/app-releases-v2`; маршруты v2 имеют сегмент `/v2` после `android-apk`. Скрипт публикации по умолчанию работает с v1, для v2 используется `--channel v2`.
 - Статусы: `new` → `on_review` → `in_progress` → …
 - Upload v2: `POST /customs-requests/upload`, не `/:id/files`
 - Интеграция 1С: `oneCRequestCreate`, `customs-requests/state`

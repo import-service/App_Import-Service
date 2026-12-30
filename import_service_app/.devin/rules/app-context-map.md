@@ -134,4 +134,6 @@ trigger: always_on
 | `presentation/helpers/login_error_message.dart` | Коды API → текст SnackBar на входе |
 | `core/auth/session_role.dart` | `svh_manager` → `/svh-home` |
 | `core/app_update/*` | Server APK / store update, bootstrap после логина |
+| `core/ui/app_ui_version.dart`, `core/themes/app_theme_v2.dart` | `APP_UI_VERSION=v2` включает тему Material 3 на Onest и токены дизайна v2; по умолчанию используется v1 |
+| `presentation/v2/pages/{login_page_v2,home_page_v2}.dart`, `presentation/v2/widgets/*` | Альтернативный вход и клиентский shell («Мои авто», «Чаты», «Профиль») за `APP_UI_VERSION=v2`; используют общие сервисы, Cubit и маршруты деталей |
 | `core/util/single_file_path_list.dart` | `mutableSlotPaths`, `singleFilePathList` — один файл, изменяемые списки |

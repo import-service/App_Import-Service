@@ -284,7 +284,9 @@ Native самоустановка APK (`ApkInstallSupport` + PackageInstaller) �
 
 **Flavor store:** Play / RuStore / ссылки; без `REQUEST_INSTALL_PACKAGES`.
 
-Манифест API: `GET /api/app/android-apk`, download URL на проде.
+Манифест API: `GET /api/app/android-apk` по умолчанию. При `APP_UI_VERSION=v2` клиент APK использует `GET /api/app/android-apk/v2`, а резервная ссылка скачивания — `/api/app/android-apk/v2/download`. Флаг также выбирает тему v2, но не меняет `APP_DISTRIBUTION` или версию приложения.
+
+При `APP_UI_VERSION=v2` только `/login` и клиентский `/home` заменяют UI на экраны `presentation/v2/`. Детали заявок, создание, диалоги и shell СВХ/декларанта остаются общими; их адаптивные поверхности получают палитру v2 через геттеры `AppTheme`. В v1 маршруты и значения цветов прежние. Для превью используются только фото из данных заявки, при отсутствии фото показывается плейсхолдер.
 
 ---
 

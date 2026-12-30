@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:import_service_app/core/themes/app_theme_v2.dart';
+import 'package:import_service_app/core/ui/app_ui_version.dart';
 
 /// Палитра и [ThemeData] (Material 3). Светлая / тёмная.
 ///
@@ -25,40 +27,50 @@ abstract final class AppTheme {
   static const Color white = Color(0xFFFFFFFF);
   static const Color onAccent = white;
 
-  static Color get textPrimary =>
-      isDark ? const Color(0xFFE8EAED) : const Color(0xFF1A1A1A);
+  static AppThemeV2Colors get _v2Colors => AppThemeV2.colors(_brightness);
 
-  static Color get textSecondary =>
-      isDark ? const Color(0xFFB0B3B8) : const Color(0xFF4A4A4A);
+  static Color get textPrimary => AppUiVersion.isV2
+      ? _v2Colors.textPrimary
+      : (isDark ? const Color(0xFFE8EAED) : const Color(0xFF1A1A1A));
 
-  static Color get pageBackground =>
-      isDark ? const Color(0xFF121212) : const Color(0xFFF5F6F8);
+  static Color get textSecondary => AppUiVersion.isV2
+      ? _v2Colors.textSecondary
+      : (isDark ? const Color(0xFFB0B3B8) : const Color(0xFF4A4A4A));
+
+  static Color get pageBackground => AppUiVersion.isV2
+      ? _v2Colors.pageBackground
+      : (isDark ? const Color(0xFF121212) : const Color(0xFFF5F6F8));
 
   /// Обводка полей на формах.
   static Color get inputOutlineGray =>
       isDark ? const Color(0xFF8A8A8A) : const Color(0xFF757575);
 
   /// Фон карточек / поверхностей.
-  static Color get cardBackground =>
-      isDark ? const Color(0xFF1E1E1E) : white;
+  static Color get cardBackground => AppUiVersion.isV2
+      ? _v2Colors.cardBackground
+      : (isDark ? const Color(0xFF1E1E1E) : white);
 
   /// Светло-голубой тинт секций заявки (только light; в dark = card).
-  static Color get sectionTint =>
-      isDark ? cardBackground : const Color(0xFFF2F7FD);
+  static Color get sectionTint => AppUiVersion.isV2
+      ? _v2Colors.cardBackground
+      : (isDark ? cardBackground : const Color(0xFFF2F7FD));
 
   /// Кнопка-действие на карточке заявки.
   static Color get requestCardStatusPillBg =>
       isDark ? const Color(0xFF3D2A2A) : const Color(0xFFFFE8E8);
 
-  static Color get requestCardBorder =>
-      isDark ? const Color(0xFF3A3A3A) : const Color(0xFFE0E0E0);
+  static Color get requestCardBorder => AppUiVersion.isV2
+      ? _v2Colors.outline
+      : (isDark ? const Color(0xFF3A3A3A) : const Color(0xFFE0E0E0));
 
-  static Color get requestCardChatButtonBg =>
-      isDark ? const Color(0xFF2A2A2A) : const Color(0xFFF0F0F0);
+  static Color get requestCardChatButtonBg => AppUiVersion.isV2
+      ? _v2Colors.outline
+      : (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFF0F0F0));
 
   /// Исходящий пузырь чата (серый).
-  static Color get chatOutgoingBubbleBg =>
-      isDark ? const Color(0xFF2C2C2C) : const Color(0xFFE6E6E6);
+  static Color get chatOutgoingBubbleBg => AppUiVersion.isV2
+      ? _v2Colors.outline
+      : (isDark ? const Color(0xFF2C2C2C) : const Color(0xFFE6E6E6));
 
   static ThemeData light() => _build(Brightness.light);
 
@@ -76,10 +88,12 @@ abstract final class AppTheme {
       onError: white,
       surface: dark ? const Color(0xFF1E1E1E) : white,
       onSurface: dark ? const Color(0xFFE8EAED) : const Color(0xFF1A1A1A),
-      onSurfaceVariant:
-          dark ? const Color(0xFFB0B3B8) : const Color(0xFF4A4A4A),
-      surfaceContainerHighest:
-          dark ? const Color(0xFF2A2A2A) : const Color(0xFFF0F0F0),
+      onSurfaceVariant: dark
+          ? const Color(0xFFB0B3B8)
+          : const Color(0xFF4A4A4A),
+      surfaceContainerHighest: dark
+          ? const Color(0xFF2A2A2A)
+          : const Color(0xFFF0F0F0),
       outline: dark ? const Color(0xFF3A3A3A) : const Color(0xFFE0E0E0),
     );
 
@@ -100,9 +114,7 @@ abstract final class AppTheme {
       ),
       cardColor: scheme.surface,
       canvasColor: pageBg,
-      dialogTheme: DialogThemeData(
-        backgroundColor: scheme.surface,
-      ),
+      dialogTheme: DialogThemeData(backgroundColor: scheme.surface),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,

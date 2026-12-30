@@ -1,13 +1,14 @@
 const fs = require('fs');
 const {
   LIMIT_APK_BYTES,
-  APK_FILE_NAME,
+  apkFileName,
   apkPath,
   getStatusDto,
   verifyApkIntegrity,
   publishApkBuffer,
   fileExists,
   versionCodeFromVersionName,
+  validateV2VersionCode,
 } = require('../services/androidApkRelease');
 const { notifyAndroidApkPublished } = require('../services/emailNotification');
 
@@ -19,18 +20,18 @@ function multipartFieldValue(fields, name) {
   return String(v).trim();
 }
 
-module.exports = async function androidApkRoutes(fastify) {
+function registerChannelRoutes(fastify, { channel, publicPrefix, adminPrefix }) {
   const publicBase = () => fastify.config.publicBaseUrl || '';
 
   /** Публичный манифест: версия / sha256 / URL скачивания. */
-  fastify.get('/app/android-apk', async (_request, reply) => {
-    const dto = await getStatusDto(publicBase());
+  fastify.get(publicPrefix, async (_request, reply) => {
+    const dto = await getStatusDto(publicBase(), channel);
     return reply.send(dto);
   });
 
   /** Публичное скачивание одного APK (перезаписываемого). */
-  fastify.get('/app/android-apk/download', async (_request, reply) => {
-    const pathToApk = apkPath();
+  fastify.get(`${publicPrefix}/download`, async (_request, reply) => {
+    const pathToApk = apkPath(channel);
     if (!(await fileExists(pathToApk))) {
       return reply.code(404).send({ error: 'APK_NOT_FOUND' });
     }
@@ -38,7 +39,7 @@ module.exports = async function androidApkRoutes(fastify) {
     reply.header('Content-Type', 'application/vnd.android.package-archive');
     reply.header(
       'Content-Disposition',
-      `attachment; filename="${APK_FILE_NAME}"`,
+      `attachment; filename="${apkFileName(channel)}"`,
     );
     reply.header('Content-Length', String(stat.size));
     reply.header('Cache-Control', 'no-store');
@@ -46,20 +47,20 @@ module.exports = async function androidApkRoutes(fastify) {
   });
 
   fastify.get(
-    '/admin/android-apk',
+    adminPrefix,
     { onRequest: [fastify.authenticateAdmin] },
     async (_request, reply) => {
-      const dto = await getStatusDto(publicBase());
+      const dto = await getStatusDto(publicBase(), channel);
       return reply.send(dto);
     },
   );
 
   /** Полная проверка файла на диске (размер + sha256 + ZIP magic). */
   fastify.get(
-    '/admin/android-apk/verify',
+    `${adminPrefix}/verify`,
     { onRequest: [fastify.authenticateAdmin] },
     async (_request, reply) => {
-      const result = await verifyApkIntegrity(publicBase());
+      const result = await verifyApkIntegrity(publicBase(), channel);
       return reply.send(result);
     },
   );
@@ -67,10 +68,10 @@ module.exports = async function androidApkRoutes(fastify) {
   /**
    * Загрузка APK (перезапись).
    * multipart: file (обязательно), versionName (обязательно, X.Y.Z).
-   * versionCode опционален — если нет, берётся из последнего сегмента versionName.
+   * versionCode обязателен для v2, для v1 по умолчанию берётся из versionName.
    */
   fastify.post(
-    '/admin/android-apk',
+    adminPrefix,
     { onRequest: [fastify.authenticateAdmin] },
     async (request, reply) => {
       const ct = String(request.headers['content-type'] || '');
@@ -95,7 +96,7 @@ module.exports = async function androidApkRoutes(fastify) {
               await part.toBuffer();
               continue;
             }
-            fileName = part.filename || APK_FILE_NAME;
+            fileName = part.filename || apkFileName(channel);
             fileBuffer = await part.toBuffer();
           } else {
             fields[part.fieldname] = part.value;
@@ -124,17 +125,23 @@ module.exports = async function androidApkRoutes(fastify) {
       if (!versionName) {
         return reply.code(400).send({
           error: 'VALIDATION_ERROR',
-          message: 'versionName обязателен (например 1.0.53)',
+          message: channel === 'v2'
+            ? 'versionName обязателен (например 2.0.0)'
+            : 'versionName обязателен (например 1.0.53)',
         });
       }
 
       let versionCode;
       try {
-        versionCode = versionCodeRaw
-          ? Number(versionCodeRaw)
-          : versionCodeFromVersionName(versionName);
-        if (!Number.isFinite(versionCode) || versionCode < 1) {
-          versionCode = versionCodeFromVersionName(versionName);
+        if (channel === 'v2') {
+          versionCode = validateV2VersionCode(versionCodeRaw);
+        } else {
+          versionCode = versionCodeRaw
+            ? Number(versionCodeRaw)
+            : versionCodeFromVersionName(versionName);
+          if (!Number.isFinite(versionCode) || versionCode < 1) {
+            versionCode = versionCodeFromVersionName(versionName);
+          }
         }
       } catch (e) {
         return reply.code(400).send({
@@ -148,10 +155,11 @@ module.exports = async function androidApkRoutes(fastify) {
           versionCode,
           versionName,
           changelog,
-        });
-        const dto = await getStatusDto(publicBase());
+        }, channel);
+        const dto = await getStatusDto(publicBase(), channel);
         fastify.log.info(
           {
+            channel,
             versionCode: manifest.versionCode,
             versionName: manifest.versionName,
             sizeBytes: manifest.sizeBytes,
@@ -197,4 +205,17 @@ module.exports = async function androidApkRoutes(fastify) {
       }
     },
   );
+}
+
+module.exports = async function androidApkRoutes(fastify) {
+  registerChannelRoutes(fastify, {
+    channel: 'v1',
+    publicPrefix: '/app/android-apk',
+    adminPrefix: '/admin/android-apk',
+  });
+  registerChannelRoutes(fastify, {
+    channel: 'v2',
+    publicPrefix: '/app/android-apk/v2',
+    adminPrefix: '/admin/android-apk/v2',
+  });
 };

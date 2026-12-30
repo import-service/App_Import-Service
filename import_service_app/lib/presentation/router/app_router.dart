@@ -4,6 +4,7 @@ import 'package:import_service_app/core/auth/auth_session_controller.dart';
 import 'package:import_service_app/core/auth/session_role.dart';
 import 'package:import_service_app/core/di/injection_container.dart';
 import 'package:import_service_app/core/i18n/app_locale.dart';
+import 'package:import_service_app/core/ui/app_ui_version.dart';
 import 'package:import_service_app/domain/entities/chat_list_item.dart';
 import 'package:import_service_app/presentation/pages/car_request_detail_page.dart';
 import 'package:import_service_app/presentation/pages/declarant_home_page.dart';
@@ -11,6 +12,8 @@ import 'package:import_service_app/presentation/pages/request_chat_page.dart';
 import 'package:import_service_app/presentation/pages/home_page.dart';
 import 'package:import_service_app/presentation/pages/login_page.dart';
 import 'package:import_service_app/presentation/pages/svh_home_page.dart';
+import 'package:import_service_app/presentation/v2/pages/home_page_v2.dart';
+import 'package:import_service_app/presentation/v2/pages/login_page_v2.dart';
 
 /// Корневой роутер. Новые маршруты добавляй в [routes].
 final GoRouter appRouter = GoRouter(
@@ -54,14 +57,14 @@ final GoRouter appRouter = GoRouter(
       path: '/login',
       name: 'login',
       builder: (BuildContext context, GoRouterState state) {
-        return const LoginPage();
+        return AppUiVersion.isV2 ? const LoginPageV2() : const LoginPage();
       },
     ),
     GoRoute(
       path: '/home',
       name: 'home',
       builder: (BuildContext context, GoRouterState state) {
-        return const HomePage();
+        return AppUiVersion.isV2 ? const HomePageV2() : const HomePage();
       },
     ),
     GoRoute(

@@ -644,6 +644,19 @@ Query: `limit` (1–200, по умолчанию 50), `offset`, `status`, **`has
 
 Неизвестные пути под `/admin/` (кроме существующих файлов) отдают `index.html` (SPA).
 
+### Серверные APK
+
+На дашборде два независимых блока: «APK на сервере» (`v1`) и «APK v2 на сервере (тест дизайна)». История v2 открывается по `/dashboard/apk-history?channel=v2`. Клиенты v1 продолжают обращаться к прежним URL.
+
+| Действие | v1 (по умолчанию) | v2 |
+|---|---|---|
+| Манифест, `GET` | `/api/app/android-apk` | `/api/app/android-apk/v2` |
+| Скачивание, `GET` | `/api/app/android-apk/download` | `/api/app/android-apk/v2/download` |
+| Статус / публикация, `GET` / `POST` (админ) | `/api/admin/android-apk` | `/api/admin/android-apk/v2` |
+| Проверка, `GET` (админ) | `/api/admin/android-apk/verify` | `/api/admin/android-apk/v2/verify` |
+
+В ответах статуса и проверки есть `channel`. В обоих каналах для multipart-загрузки нужны `file` и `versionName` в формате `X.Y.Z`, `changelog` необязателен. Для v1 `versionCode` берётся из последнего сегмента, если не задан. Для v2 нужно явно передать целый `versionCode` ≥ 1, независимо от `versionName` (например, `2.0.0` и `200`). Сервер сверяет обе версии с бинарным манифестом APK. Файл, манифест и история каждого канала хранятся отдельно.
+
 **Локальная разработка** (`flutter run -d chrome`): по умолчанию API — полный URL прод-сервера; origin страницы — `http://localhost:*`. На API включён CORS для `localhost` / `127.0.0.1` (см. `CORS_ORIGINS` в `.env` сервера). Прод-админка на том же хосте, что и `/api/`, CORS не требует.
 
 ### Сборка и выкладка

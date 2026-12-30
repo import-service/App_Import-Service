@@ -7,7 +7,9 @@ import 'package:import_service_admin/data/datasources/remote/android_apk_remote_
 import 'package:import_service_admin/presentation/widgets/apk_release_history_tile.dart';
 
 class ApkReleaseHistoryPage extends StatefulWidget {
-  const ApkReleaseHistoryPage({super.key});
+  const ApkReleaseHistoryPage({super.key, this.channel = 'v1'});
+
+  final String channel;
 
   @override
   State<ApkReleaseHistoryPage> createState() => _ApkReleaseHistoryPageState();
@@ -30,13 +32,15 @@ class _ApkReleaseHistoryPageState extends State<ApkReleaseHistoryPage> {
       _error = null;
     });
     try {
-      final status = await sl<AndroidApkRemoteDataSource>().fetchStatus();
+      final status = await sl<AndroidApkRemoteDataSource>().fetchStatus(
+        channel: widget.channel,
+      );
       final raw = status['history'];
       final list = raw is List
           ? raw
-              .whereType<Map>()
-              .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
-              .toList()
+                .whereType<Map>()
+                .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
+                .toList()
           : <Map<String, dynamic>>[];
       if (!mounted) return;
       setState(() {
@@ -57,7 +61,11 @@ class _ApkReleaseHistoryPageState extends State<ApkReleaseHistoryPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('История выкладок APK'),
+        title: Text(
+          widget.channel == 'v2'
+              ? 'История выкладок APK (v2)'
+              : 'История выкладок APK',
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -69,9 +77,9 @@ class _ApkReleaseHistoryPageState extends State<ApkReleaseHistoryPage> {
                   if (_error != null)
                     Text(
                       _error!,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.red,
-                          ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: Colors.red),
                     )
                   else if (_rows.isEmpty)
                     const Text('История пуста')

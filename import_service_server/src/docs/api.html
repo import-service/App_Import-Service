@@ -284,9 +284,10 @@
         <details class="card">
           <summary class="summary"><span class="method get">GET</span><code class="path">/api/app/android-apk</code><span class="desc">Манифест APK с сервера (публично).</span></summary>
           <div class="body"><p><b>Auth:</b> не нужен.</p>
-            <p>Один файл на сервере, при публикации <b>перезаписывается</b>. Сравнение в МП — только <code>versionCode</code> (= <code>buildNumber</code>, например <code>+34</code>).</p>
+            <p>Один файл на канал, при публикации <b>перезаписывается</b>. Этот URL обслуживает канал <code>v1</code>. Сравнение в МП — только <code>versionCode</code> (= <code>buildNumber</code>, например <code>+34</code>).</p>
             <p><b>Success (есть файл):</b></p><pre>{
   "available": true,
+  "channel": "v1",
   "versionCode": 34,
   "versionName": "1.0.34",
   "sha256": "…hex…",
@@ -297,7 +298,7 @@
   "apkUrl": "https://app.import-service.su/api/app/android-apk/download"
 }</pre>
             <p><code>fileSizeBytes</code> / <code>sizeMatches</code> — сверка файла на диске с манифестом (без пересчёта sha).</p>
-            <p><b>Success (нет файла):</b></p><pre>{ "available": false }</pre>
+            <p><b>Success (нет файла):</b></p><pre>{ "available": false, "channel": "v1", "history": [] }</pre>
           </div>
         </details>
         <details class="card">
@@ -313,8 +314,9 @@
             <table class="fields">
               <tr><th>Поле</th><th>Обяз.</th><th>Назначение</th></tr>
               <tr><td><code>file</code></td><td>да</td><td>APK (перезапись <code>import-service-latest.apk</code>)</td></tr>
-              <tr><td><code>versionCode</code></td><td>да</td><td>buildNumber (<code>+34</code> → <code>34</code>)</td></tr>
-              <tr><td><code>versionName</code></td><td>нет</td><td>например <code>1.0.34</code></td></tr>
+              <tr><td><code>versionCode</code></td><td>нет</td><td>Для v1 по умолчанию — последний сегмент <code>versionName</code></td></tr>
+              <tr><td><code>versionName</code></td><td>да</td><td>Например <code>1.0.34</code></td></tr>
+              <tr><td><code>changelog</code></td><td>нет</td><td>Описание изменений</td></tr>
             </table>
             <p>Лимит ~200 МБ. Сервер считает <code>sha256</code> и пишет манифест.</p>
             <p>После успешной публикации — письмо на <code>CUSTOMS_REQUEST_MAIL_TO</code> (по умолчанию <code>info@import-service.su</code>) со ссылкой на <code>/api/app/android-apk/download</code>. Ошибка SMTP не откатывает загрузку. Тот же mail уходит при публикации через <code>scripts/publish-android-apk.js</code> (загрузка агентом).</p>
@@ -339,6 +341,14 @@
   "zipMagicOk": true
 }</pre>
             <p><code>ok: false</code> — битый/неполный файл или рассинхрон манифеста.</p>
+          </div>
+        </details>
+        <details class="card">
+          <summary class="summary"><span class="method get">GET</span><code class="path">/api/app/android-apk/v2</code><span class="desc">Независимый канал APK v2 (тест дизайна).</span></summary>
+          <div class="body">
+            <p>Публичные запросы: <code>GET /api/app/android-apk/v2</code> (манифест) и <code>GET /api/app/android-apk/v2/download</code> (файл).</p>
+            <p>С Bearer-токеном админа: <code>GET /api/admin/android-apk/v2</code> (статус), <code>GET /api/admin/android-apk/v2/verify</code> (проверка), <code>POST /api/admin/android-apk/v2</code> (multipart-загрузка).</p>
+            <p>Поля загрузки как у v1, но <code>versionCode</code> обязателен и не привязан к последнему сегменту <code>versionName</code>: например, <code>versionName=2.0.0</code>, <code>versionCode=200</code>. Сервер сверяет обе версии с бинарным манифестом APK. История, манифест и файл v2 не заменяют данные v1. Статус и проверка возвращают <code>channel: "v2"</code>.</p>
           </div>
         </details>
         <details class="card">

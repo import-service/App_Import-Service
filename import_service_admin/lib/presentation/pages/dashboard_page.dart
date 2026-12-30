@@ -1,5 +1,6 @@
 // Web-only file picker (admin is Flutter Web).
 // ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
+import 'dart:async';
 import 'dart:html' as html;
 import 'dart:typed_data';
 
@@ -42,6 +43,15 @@ class _DashboardPageState extends State<DashboardPage> {
   Uint8List? _apkBytes;
   String? _apkFileName;
   String? _apkVerifyResult;
+  Map<String, dynamic>? _apkV2Status;
+  String? _apkV2Error;
+  bool _loadingApkV2 = false;
+  bool _uploadingApkV2 = false;
+  bool _verifyingApkV2 = false;
+  String? _apkV2VerifyResult;
+  final _apkV2VersionCtrl = TextEditingController();
+  final _apkV2BuildCtrl = TextEditingController();
+  final _apkV2ChangelogCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -53,6 +63,9 @@ class _DashboardPageState extends State<DashboardPage> {
   void dispose() {
     _apkVersionCtrl.dispose();
     _apkChangelogCtrl.dispose();
+    _apkV2VersionCtrl.dispose();
+    _apkV2BuildCtrl.dispose();
+    _apkV2ChangelogCtrl.dispose();
     super.dispose();
   }
 
@@ -65,8 +78,11 @@ class _DashboardPageState extends State<DashboardPage> {
       _storeVersionsError = null;
       _apkError = null;
     });
+    unawaited(_loadApkV2());
     try {
-      final all = await sl<CustomsRequestsRepository>().listRequests(limit: 200);
+      final all = await sl<CustomsRequestsRepository>().listRequests(
+        limit: 200,
+      );
       final newList = await sl<CustomsRequestsRepository>().listRequests(
         limit: 1,
         status: 'new',
@@ -105,14 +121,51 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  Future<void> _loadApkV2() async {
+    if (_loadingApkV2 || _uploadingApkV2 || _verifyingApkV2) return;
+    setState(() {
+      _loadingApkV2 = true;
+      _apkV2Error = null;
+    });
+    try {
+      final status = await sl<AndroidApkRemoteDataSource>().fetchStatus(
+        channel: 'v2',
+      );
+      if (!mounted) return;
+      setState(() => _apkV2Status = status);
+    } catch (e) {
+      if (!mounted || shouldHideErrorForAuth(e)) return;
+      setState(
+        () => _apkV2Error = e is ServerException ? e.message : e.toString(),
+      );
+    } finally {
+      if (mounted) setState(() => _loadingApkV2 = false);
+    }
+  }
+
   Future<void> _pickApk() async {
     if (_uploadingApk) return;
+    final file = await _pickApkFile();
+    if (!mounted || file == null) return;
+    setState(() {
+      _apkBytes = file.bytes;
+      _apkFileName = file.name;
+    });
+    await _showPublishApkDialog();
+  }
+
+  Future<({String name, Uint8List bytes})?> _pickApkFile() async {
     final input = html.FileUploadInputElement()
       ..accept = '.apk,application/vnd.android.package-archive';
+    final selected = Future.any([
+      input.onChange.first,
+      input.on['cancel'].first,
+    ]);
     input.click();
-    await input.onChange.first;
-    final file = input.files?.first;
-    if (file == null) return;
+    await selected;
+    final files = input.files;
+    if (files == null || files.isEmpty) return null;
+    final file = files.first;
     final reader = html.FileReader();
     reader.readAsArrayBuffer(file);
     await reader.onLoad.first;
@@ -123,22 +176,18 @@ class _DashboardPageState extends State<DashboardPage> {
     } else if (raw is Uint8List) {
       bytes = raw;
     } else {
-      return;
+      return null;
     }
-    if (!mounted) return;
-    setState(() {
-      _apkBytes = bytes;
-      _apkFileName = file.name;
-    });
-    await _showPublishApkDialog();
+    return (name: file.name, bytes: bytes);
   }
 
   /// Версия только в модалке после выбора файла — не на дашборде.
   Future<void> _showPublishApkDialog() async {
     if (_apkBytes == null || _apkFileName == null) return;
     final published = _apkStatus?['versionName']?.toString().trim();
-    _apkVersionCtrl.text =
-        (published != null && published.isNotEmpty) ? published : '';
+    _apkVersionCtrl.text = (published != null && published.isNotEmpty)
+        ? published
+        : '';
     _apkChangelogCtrl.text = '';
     final fileName = _apkFileName!;
     final sizeMb = (_apkBytes!.length / (1024 * 1024)).toStringAsFixed(1);
@@ -188,8 +237,7 @@ class _DashboardPageState extends State<DashboardPage> {
                         maxLines: 6,
                         decoration: const InputDecoration(
                           labelText: 'Что изменилось',
-                          hintText:
-                              '• пункт 1\n• пункт 2\n• пункт 3',
+                          hintText: '• пункт 1\n• пункт 2\n• пункт 3',
                           border: OutlineInputBorder(),
                           alignLabelWithHint: true,
                         ),
@@ -209,12 +257,10 @@ class _DashboardPageState extends State<DashboardPage> {
                   onPressed: _uploadingApk
                       ? null
                       : () {
-                          final code =
-                              _buildFromVersion(_apkVersionCtrl.text);
+                          final code = _buildFromVersion(_apkVersionCtrl.text);
                           if (code == null) {
                             setDialogState(() {
-                              dialogError =
-                                  'Укажите версию вида 1.0.54';
+                              dialogError = 'Укажите версию вида 1.0.54';
                             });
                             return;
                           }
@@ -266,21 +312,20 @@ class _DashboardPageState extends State<DashboardPage> {
     return int.tryParse('$v');
   }
 
-  String _apkStatusText() {
-    if (_apkStatus == null) return 'Статус неизвестен';
-    if (_apkStatus!['available'] != true) return 'APK ещё не загружен';
-    final code = _apkStatus!['versionCode'];
-    final name = _apkStatus!['versionName'];
-    final updated = _apkStatus!['updatedAt'];
-    final size = _apkStatus!['sizeBytes'] ?? _apkStatus!['fileSizeBytes'];
-    final sizeMatches = _apkStatus!['sizeMatches'];
-    final sha = _apkStatus!['sha256']?.toString() ?? '';
-    final shaShort =
-        sha.length > 12 ? '${sha.substring(0, 12)}…' : sha;
+  String _apkStatusText(Map<String, dynamic>? status) {
+    if (status == null) return 'Статус неизвестен';
+    if (status['available'] != true) return 'APK ещё не загружен';
+    final code = status['versionCode'];
+    final name = status['versionName'];
+    final updated = status['updatedAt'];
+    final size = status['sizeBytes'] ?? status['fileSizeBytes'];
+    final sizeMatches = status['sizeMatches'];
+    final sha = status['sha256']?.toString() ?? '';
+    final shaShort = sha.length > 12 ? '${sha.substring(0, 12)}…' : sha;
     final sizeLine = sizeMatches == false
         ? 'Размер: ${_fmtMb(size)} ⚠ не совпадает с файлом на диске'
         : 'Размер: ${_fmtMb(size)}';
-    final changelog = _apkStatus!['changelog']?.toString().trim() ?? '';
+    final changelog = status['changelog']?.toString().trim() ?? '';
     return 'Опубликован: ${name ?? '—'}'
         '${code != null ? ' (build $code)' : ''}'
         '\n$sizeLine'
@@ -289,8 +334,8 @@ class _DashboardPageState extends State<DashboardPage> {
         '${changelog.isNotEmpty ? '\n\nЧто изменилось:\n$changelog' : ''}';
   }
 
-  List<Map<String, dynamic>> _apkHistoryRows() {
-    final raw = _apkStatus?['history'];
+  List<Map<String, dynamic>> _apkHistoryRows(Map<String, dynamic>? status) {
+    final raw = status?['history'];
     if (raw is! List) return const [];
     return raw
         .whereType<Map>()
@@ -300,7 +345,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   /// На дашборде только 2 последних билда.
   List<Map<String, dynamic>> _apkHistoryPreviewRows() {
-    final all = _apkHistoryRows();
+    final all = _apkHistoryRows(_apkStatus);
     if (all.length <= 2) return all;
     return all.take(2).toList(growable: false);
   }
@@ -328,12 +373,12 @@ class _DashboardPageState extends State<DashboardPage> {
       final ok = result['ok'] == true;
       final msg = ok
           ? 'Проверка OK: ${_fmtMb(result['sizeBytes'])}, '
-              'sha совпадает, ZIP magic OK'
+                'sha совпадает, ZIP magic OK'
           : 'Проверка FAIL: sizeMatches=${result['sizeMatches']}, '
-              'shaMatches=${result['shaMatches']}, '
-              'zipMagicOk=${result['zipMagicOk']} '
-              '(файл ${_fmtMb(result['sizeBytes'])}, '
-              'манифест ${_fmtMb(result['manifestSizeBytes'])})';
+                'shaMatches=${result['shaMatches']}, '
+                'zipMagicOk=${result['zipMagicOk']} '
+                '(файл ${_fmtMb(result['sizeBytes'])}, '
+                'манифест ${_fmtMb(result['manifestSizeBytes'])})';
       setState(() {
         _apkVerifyResult = msg;
         if (result['available'] == true) {
@@ -374,9 +419,9 @@ class _DashboardPageState extends State<DashboardPage> {
       return;
     }
     if (_apkBytes == null || _apkBytes!.isEmpty || _apkFileName == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Выберите APK файл')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Выберите APK файл')));
       return;
     }
     final localSize = _apkBytes!.length;
@@ -400,8 +445,8 @@ class _DashboardPageState extends State<DashboardPage> {
       final msg = !sizeOk
           ? 'ОШИБКА: локальный размер ${_fmtMb(localSize)} ≠ на сервере ${_fmtMb(remoteSize)}'
           : !integrityOk
-              ? 'ОШИБКА после выкладки: проверка sha/размера не прошла'
-              : 'APK опубликован: $versionName (build $code), ${_fmtMb(localSize)}, проверка OK';
+          ? 'ОШИБКА после выкладки: проверка sha/размера не прошла'
+          : 'APK опубликован: $versionName (build $code), ${_fmtMb(localSize)}, проверка OK';
       setState(() {
         _apkStatus = result;
         _apkBytes = null;
@@ -421,6 +466,313 @@ class _DashboardPageState extends State<DashboardPage> {
     } finally {
       if (mounted) setState(() => _uploadingApk = false);
     }
+  }
+
+  Future<void> _pickApkV2() async {
+    final file = await _pickApkFile();
+    if (!mounted || file == null || _uploadingApkV2 || _verifyingApkV2) return;
+    _apkV2VersionCtrl.text = _apkV2Status?['versionName']?.toString() ?? '';
+    _apkV2BuildCtrl.clear();
+    _apkV2ChangelogCtrl.clear();
+    final formKey = GlobalKey<FormState>();
+    final metadata =
+        await showDialog<({String versionName, int build, String changelog})>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Публикация APK v2'),
+            content: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('${file.name} · ${_fmtMb(file.bytes.length)}'),
+                    const Gap(12),
+                    TextFormField(
+                      controller: _apkV2VersionCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Версия (например 2.0.0)',
+                      ),
+                      validator: (value) =>
+                          RegExp(
+                            r'^\d+\.\d+\.\d+$',
+                          ).hasMatch(value?.trim() ?? '')
+                          ? null
+                          : 'Укажите версию вида 2.0.0',
+                    ),
+                    const Gap(8),
+                    TextFormField(
+                      controller: _apkV2BuildCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Build / versionCode (например 200)',
+                      ),
+                      validator: (value) =>
+                          (int.tryParse(value?.trim() ?? '', radix: 10) ?? 0) >=
+                              1
+                          ? null
+                          : 'Укажите целый build ≥ 1',
+                    ),
+                    const Gap(8),
+                    TextFormField(
+                      controller: _apkV2ChangelogCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Что изменилось (необязательно)',
+                      ),
+                      maxLines: 4,
+                      maxLength: 4000,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Отмена'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (!formKey.currentState!.validate()) return;
+                  Navigator.of(ctx).pop((
+                    versionName: _apkV2VersionCtrl.text.trim(),
+                    build: int.parse(_apkV2BuildCtrl.text.trim(), radix: 10),
+                    changelog: _apkV2ChangelogCtrl.text.trim(),
+                  ));
+                },
+                child: const Text('Опубликовать'),
+              ),
+            ],
+          ),
+        );
+    if (!mounted || metadata == null) return;
+    setState(() {
+      _uploadingApkV2 = true;
+      _apkV2Error = null;
+      _apkV2VerifyResult = null;
+    });
+    try {
+      final status = await sl<AndroidApkRemoteDataSource>().upload(
+        channel: 'v2',
+        fileBytes: file.bytes,
+        fileName: file.name,
+        versionName: metadata.versionName,
+        versionCode: metadata.build,
+        changelog: metadata.changelog,
+      );
+      if (!mounted) return;
+      setState(() => _apkV2Status = status);
+      await _verifyApkV2OnServer(expectedSize: file.bytes.length);
+    } catch (e) {
+      if (!mounted || shouldHideErrorForAuth(e)) return;
+      setState(
+        () => _apkV2Error = e is ServerException
+            ? e.message
+            : 'Не удалось загрузить APK v2',
+      );
+    } finally {
+      if (mounted) setState(() => _uploadingApkV2 = false);
+    }
+  }
+
+  Future<void> _verifyApkV2OnServer({int? expectedSize}) async {
+    if (_verifyingApkV2) return;
+    setState(() {
+      _verifyingApkV2 = true;
+      _apkV2VerifyResult = null;
+    });
+    try {
+      final result = await sl<AndroidApkRemoteDataSource>().verify(
+        channel: 'v2',
+      );
+      if (!mounted) return;
+      final size = _asInt(result['sizeBytes']);
+      final available = result['available'] == true;
+      final String message;
+      if (!available) {
+        message = 'Проверка FAIL: APK v2 не найден';
+      } else if (expectedSize != null && size != expectedSize) {
+        message =
+            'Проверка FAIL: локальный размер ${_fmtMb(expectedSize)} '
+            '≠ на сервере ${_fmtMb(size)}';
+      } else if (result['ok'] == true) {
+        message = 'Проверка OK: ${_fmtMb(size)}, sha совпадает, ZIP magic OK';
+      } else {
+        message =
+            'Проверка FAIL: sizeMatches=${result['sizeMatches']}, '
+            'shaMatches=${result['shaMatches']}, zipMagicOk=${result['zipMagicOk']}';
+      }
+      setState(() {
+        _apkV2VerifyResult = message;
+        _apkV2Status = {
+          ...?_apkV2Status,
+          'available': available,
+          if (available) ...{
+            'sizeMatches': result['sizeMatches'],
+            'fileSizeBytes': size,
+          },
+        };
+      });
+    } catch (e) {
+      if (!mounted || shouldHideErrorForAuth(e)) return;
+      final message = e is ServerException
+          ? e.message
+          : 'Не удалось проверить APK v2';
+      setState(() => _apkV2VerifyResult = 'Проверка FAIL: $message');
+    } finally {
+      if (mounted) setState(() => _verifyingApkV2 = false);
+    }
+  }
+
+  Widget _buildApkV2Section() {
+    final available = _apkV2Status?['available'] == true;
+    final url =
+        _apkV2Status?['apkUrl']?.toString() ??
+        'https://app.import-service.su/api/app/android-apk/v2/download';
+    final history = _apkHistoryRows(_apkV2Status).take(2).toList();
+    final theme = Theme.of(context);
+    final result = _apkV2VerifyResult;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'APK v2 на сервере (тест дизайна)',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const Gap(12),
+        if (_apkV2Error != null)
+          Text(
+            _apkV2Error!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppTheme.accentRed,
+            ),
+          ),
+        Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: Color(0xFFE0E0E0)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _loadingApkV2
+                      ? 'Загрузка статуса…'
+                      : _apkStatusText(_apkV2Status),
+                ),
+                if (result != null) ...[
+                  const Gap(8),
+                  Text(
+                    result,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: result.startsWith('Проверка OK')
+                          ? const Color(0xFF2E7D32)
+                          : AppTheme.accentRed,
+                    ),
+                  ),
+                ],
+                const Gap(12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed:
+                          _loadingApkV2 || _uploadingApkV2 || _verifyingApkV2
+                          ? null
+                          : _pickApkV2,
+                      icon: const Icon(Icons.attach_file),
+                      label: Text(
+                        _uploadingApkV2 ? 'Публикация…' : 'Выбрать APK v2',
+                      ),
+                    ),
+                    if (available) ...[
+                      OutlinedButton.icon(
+                        onPressed: () => launchUrl(
+                          Uri.parse(url),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        icon: const Icon(Icons.download),
+                        label: const Text('Скачать APK v2'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed:
+                            _loadingApkV2 || _uploadingApkV2 || _verifyingApkV2
+                            ? null
+                            : _verifyApkV2OnServer,
+                        icon: const Icon(Icons.verified_outlined),
+                        label: Text(
+                          _verifyingApkV2
+                              ? 'Проверка…'
+                              : 'Проверить на сервере',
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: url));
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Ссылка на APK v2 скопирована'),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.link),
+                        label: const Text('Скопировать ссылку'),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (history.isNotEmpty) ...[
+          const Gap(16),
+          Row(
+            children: [
+              Text(
+                'Последние выкладки v2',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: () =>
+                    context.push('/dashboard/apk-history?channel=v2'),
+                child: const Text('История'),
+              ),
+            ],
+          ),
+          const Gap(8),
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: Color(0xFFE0E0E0)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  for (var i = 0; i < history.length; i++) ...[
+                    if (i > 0) const Divider(height: 20),
+                    ApkReleaseHistoryTile(row: history[i]),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   Future<void> _scanStores() async {
@@ -525,8 +877,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 child: Text(
                   'Обзор',
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               OutlinedButton.icon(
@@ -571,17 +923,17 @@ class _DashboardPageState extends State<DashboardPage> {
           const Gap(28),
           Text(
             'APK на сервере',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           const Gap(12),
           if (_apkError != null)
             Text(
               _apkError!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppTheme.accentRed,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppTheme.accentRed),
             ),
           Card(
             elevation: 0,
@@ -594,17 +946,18 @@ class _DashboardPageState extends State<DashboardPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(_apkStatusText()),
+                  Text(_apkStatusText(_apkStatus)),
                   if (_apkVerifyResult != null) ...[
                     const Gap(8),
                     Text(
                       _apkVerifyResult!,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: _apkVerifyResult!.startsWith('ОШИБКА') ||
-                                    _apkVerifyResult!.startsWith('Проверка FAIL')
-                                ? AppTheme.accentRed
-                                : const Color(0xFF2E7D32),
-                          ),
+                        color:
+                            _apkVerifyResult!.startsWith('ОШИБКА') ||
+                                _apkVerifyResult!.startsWith('Проверка FAIL')
+                            ? AppTheme.accentRed
+                            : const Color(0xFF2E7D32),
+                      ),
                     ),
                   ],
                   const Gap(12),
@@ -618,14 +971,17 @@ class _DashboardPageState extends State<DashboardPage> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(Icons.attach_file),
                         label: Text(
                           _uploadingApk ? 'Публикация…' : 'Выбрать APK',
                         ),
                       ),
-                      if (_apkStatus != null && _apkStatus!['available'] == true)
+                      if (_apkStatus != null &&
+                          _apkStatus!['available'] == true)
                         OutlinedButton.icon(
                           onPressed: (_uploadingApk || _verifyingApk)
                               ? null
@@ -634,15 +990,19 @@ class _DashboardPageState extends State<DashboardPage> {
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : const Icon(Icons.verified_outlined),
                           label: const Text('Проверить на сервере'),
                         ),
-                      if (_apkStatus != null && _apkStatus!['available'] == true)
+                      if (_apkStatus != null &&
+                          _apkStatus!['available'] == true)
                         OutlinedButton.icon(
                           onPressed: () async {
-                            final url = _apkStatus!['apkUrl']?.toString() ??
+                            final url =
+                                _apkStatus!['apkUrl']?.toString() ??
                                 'https://app.import-service.su/api/app/android-apk/download';
                             await Clipboard.setData(ClipboardData(text: url));
                             if (!context.mounted) return;
@@ -661,15 +1021,15 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
             ),
           ),
-          if (_apkHistoryRows().isNotEmpty) ...[
+          if (_apkHistoryRows(_apkStatus).isNotEmpty) ...[
             const Gap(16),
             Row(
               children: [
                 Text(
                   'Последние выкладки',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const Spacer(),
                 TextButton(
@@ -689,7 +1049,11 @@ class _DashboardPageState extends State<DashboardPage> {
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   children: [
-                    for (var i = 0; i < _apkHistoryPreviewRows().length; i++) ...[
+                    for (
+                      var i = 0;
+                      i < _apkHistoryPreviewRows().length;
+                      i++
+                    ) ...[
                       if (i > 0) const Divider(height: 20),
                       ApkReleaseHistoryTile(row: _apkHistoryPreviewRows()[i]),
                     ],
@@ -699,13 +1063,15 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
           ],
           const Gap(28),
+          _buildApkV2Section(),
+          const Gap(28),
           Row(
             children: [
               Text(
                 'Версии в сторах',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               const Spacer(),
               FilledButton.tonalIcon(
@@ -725,9 +1091,9 @@ class _DashboardPageState extends State<DashboardPage> {
           if (_storeVersionsError != null)
             Text(
               _storeVersionsError!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppTheme.accentRed,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppTheme.accentRed),
             ),
           Card(
             elevation: 0,
@@ -822,9 +1188,9 @@ class _StatCard extends StatelessWidget {
                 Text(
                   value,
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: color,
-                      ),
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
                 ),
                 const Gap(4),
                 Text(title, style: Theme.of(context).textTheme.titleSmall),

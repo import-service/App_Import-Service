@@ -52,7 +52,15 @@ final GoRouter appRouter = GoRouter(
                 GoRoute(
                   path: 'apk-history',
                   parentNavigatorKey: rootNavigatorKey,
-                  builder: (context, state) => const ApkReleaseHistoryPage(),
+                  builder: (context, state) {
+                    final channel = state.uri.queryParameters['channel'] == 'v2'
+                        ? 'v2'
+                        : 'v1';
+                    return ApkReleaseHistoryPage(
+                      key: ValueKey(channel),
+                      channel: channel,
+                    );
+                  },
                 ),
               ],
             ),
