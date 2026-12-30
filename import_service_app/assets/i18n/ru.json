@@ -469,5 +469,19 @@
   "noDataTitle": "Пока без данных",
   "requestPreviousImportNoteHint": "Марка и модель ранее ввезённого авто (необязательно)",
   "requestHintOriginalsSend": "Направьте оригиналы документов до {date}",
-  "requestOriginalsSendDateLabel": "Направить оригиналы до"
+  "requestOriginalsSendDateLabel": "Направить оригиналы до",
+  "contactsMenuTitle": "О нас",
+  "contactsAddressTitle": "Адрес",
+  "contactsAddressValue": "Находка, ул. Минская, 6а, офис 12/2",
+  "contactsHoursValue": "Пн–Пт, 09:00–18:00",
+  "contactsPhonesTitle": "Телефоны",
+  "contactsPhoneReception": "Приёмная",
+  "contactsPhoneBusiness": "Для бизнеса",
+  "contactsPhonePersons": "Для частных клиентов",
+  "contactsPhoneCommon": "Общие вопросы",
+  "contactsEmailLabel": "Почта",
+  "contactsRequisitesTitle": "Реквизиты",
+  "contactsRequisitesValue": "ООО «Импорт Сервис»\nИНН 2508116048 · ОГРН 1132508003759\nТаможенный представитель № 1561",
+  "contactsOpenMap": "Открыть в картах",
+  "loginHeaderContacts": "Находка, ул. Минская, 6а  ·  +7 (902) 070-70-01"
 }

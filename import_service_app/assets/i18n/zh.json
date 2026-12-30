@@ -469,5 +469,19 @@
   "requestMediaPermissionDenied": "无相册访问权限，请在设置中允许保存",
   "requestPreviousImportNoteHint": "之前进口车辆的品牌和型号（可选）",
   "requestHintOriginalsSend": "请在 {date} 前寄出文件原件",
-  "requestOriginalsSendDateLabel": "原件寄出截止"
+  "requestOriginalsSendDateLabel": "原件寄出截止",
+  "contactsMenuTitle": "关于我们",
+  "contactsAddressTitle": "地址",
+  "contactsAddressValue": "纳霍德卡市，明斯卡亚街6a号，12/2办公室",
+  "contactsHoursValue": "周一至周五 09:00–18:00",
+  "contactsPhonesTitle": "电话",
+  "contactsPhoneReception": "前台",
+  "contactsPhoneBusiness": "企业客户",
+  "contactsPhonePersons": "个人客户",
+  "contactsPhoneCommon": "综合咨询",
+  "contactsEmailLabel": "电子邮箱",
+  "contactsRequisitesTitle": "公司信息",
+  "contactsRequisitesValue": "Import Service LLC\n税号（ИНН）2508116048 · 注册号（ОГРН）1132508003759\n海关代表证书 № 1561",
+  "contactsOpenMap": "在地图中查看",
+  "loginHeaderContacts": "纳霍德卡市明斯卡亚街6a号  ·  +7 (902) 070-70-01"
 }

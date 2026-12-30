@@ -165,6 +165,16 @@ class _LoginPageV2State extends State<LoginPageV2> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: Text(
+                      strings.text('loginHeaderContacts'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ),
                   _LoginHero(settingsTooltip: strings.settingsTitle),
                   Padding(
                     padding: const EdgeInsets.all(AppThemeV2.loginPadding),

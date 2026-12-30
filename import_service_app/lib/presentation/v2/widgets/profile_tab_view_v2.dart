@@ -24,6 +24,7 @@ import 'package:import_service_app/presentation/helpers/account_login_flow.dart'
 import 'package:import_service_app/presentation/helpers/login_error_message.dart';
 import 'package:import_service_app/presentation/helpers/org_display_name.dart';
 import 'package:import_service_app/presentation/pages/feedback_page.dart';
+import 'package:import_service_app/presentation/v2/pages/contacts_page_v2.dart';
 import 'package:import_service_app/presentation/v2/widgets/v2_components.dart';
 import 'package:import_service_app/presentation/widgets/auth/recent_accounts_list.dart';
 import 'package:import_service_app/presentation/widgets/forms/input_formatters/inn_input_formatter.dart';
@@ -418,6 +419,16 @@ class _ProfileTabViewV2State extends State<ProfileTabViewV2> {
                 icon: const Icon(Icons.download_outlined),
                 label: Text(strings.text('appUpdateServerProfileButton')),
               ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ContactsPageV2(),
+                  ),
+                );
+              },
+              child: Text(strings.text('contactsMenuTitle')),
+            ),
             TextButton(
               onPressed: () => _openFeedback(strings),
               child: Text(strings.text('feedbackMenuTitle')),
