@@ -26,6 +26,7 @@ import 'package:import_service_app/presentation/v2/widgets/chats_tab_view_v2.dar
 import 'package:import_service_app/presentation/v2/widgets/profile_tab_view_v2.dart';
 import 'package:import_service_app/presentation/v2/widgets/v2_components.dart';
 import 'package:import_service_app/presentation/widgets/app_bar/settings_app_bar_action.dart';
+import 'package:import_service_app/presentation/widgets/bottom_sheets/account_delete_confirm_bottom_sheet.dart';
 import 'package:import_service_app/presentation/widgets/bottom_sheets/logout_confirm_bottom_sheet.dart';
 
 class HomePageV2 extends StatefulWidget {
@@ -77,6 +78,16 @@ class _HomePageV2State extends State<HomePageV2> {
   Future<void> _logout() async {
     final confirmed = await LogoutConfirmBottomSheet.show(context);
     if (!confirmed || !mounted) return;
+    await _performLogout();
+  }
+
+  Future<void> _deleteAccount() async {
+    final confirmed = await AccountDeleteConfirmBottomSheet.show(context);
+    if (!confirmed || !mounted) return;
+    await _performLogout();
+  }
+
+  Future<void> _performLogout() async {
     try {
       if (_session.isAuthenticated) {
         await sl<AuthService>().logout();
@@ -199,6 +210,7 @@ class _HomePageV2State extends State<HomePageV2> {
                         managerPhone: _session.managerPhone,
                         managerEmail: _session.managerEmail,
                         onLogout: _logout,
+                        onDeleteAccount: isDemo ? null : _deleteAccount,
                       ),
                     ],
                   ),

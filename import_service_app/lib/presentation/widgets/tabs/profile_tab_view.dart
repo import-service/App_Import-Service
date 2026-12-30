@@ -43,6 +43,7 @@ class ProfileTabView extends StatefulWidget {
     required this.innLabel,
     required this.logoutLabel,
     required this.onLogout,
+    this.onDeleteAccount,
     this.isPersonApplicant = false,
     this.showInn = true,
     this.showManager = true,
@@ -68,6 +69,9 @@ class ProfileTabView extends StatefulWidget {
   final String innLabel;
   final String logoutLabel;
   final VoidCallback onLogout;
+
+  /// Удаление аккаунта (после подтверждения — выход). Не показываем в демо.
+  final VoidCallback? onDeleteAccount;
 
   /// Заявитель — физическое лицо: без строки «Название компании».
   final bool isPersonApplicant;
@@ -465,6 +469,14 @@ class _ProfileTabViewState extends State<ProfileTabView> {
                     label: widget.logoutLabel,
                     onPressed: widget.onLogout,
                   ),
+                  if (!widget.isDemo && widget.onDeleteAccount != null)
+                    TextButton(
+                      onPressed: widget.onDeleteAccount,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppTheme.accentRed,
+                      ),
+                      child: Text(s.text('accountDeleteButton')),
+                    ),
                   const SizedBox(height: 4),
                   TextButton(
                     onPressed: () => _openLegalUrl(_privacyUrl),

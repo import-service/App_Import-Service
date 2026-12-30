@@ -39,6 +39,7 @@ class ProfileTabViewV2 extends StatefulWidget {
     required this.isActive,
     required this.headlineTitle,
     required this.onLogout,
+    this.onDeleteAccount,
     this.showInn = true,
     this.inn,
     this.phone,
@@ -52,6 +53,9 @@ class ProfileTabViewV2 extends StatefulWidget {
   final bool isActive;
   final String headlineTitle;
   final VoidCallback onLogout;
+
+  /// Удаление аккаунта (после подтверждения — выход). Не показываем в демо.
+  final VoidCallback? onDeleteAccount;
   final bool showInn;
   final String? inn;
   final String? phone;
@@ -438,6 +442,14 @@ class _ProfileTabViewV2State extends State<ProfileTabViewV2> {
               ),
               child: Text(demo ? strings.v2LogoutDemo : strings.logoutButton),
             ),
+            if (!demo && widget.onDeleteAccount != null)
+              TextButton(
+                onPressed: widget.onDeleteAccount,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppThemeV2.accentRed,
+                ),
+                child: Text(strings.text('accountDeleteButton')),
+              ),
           ],
         ),
       ),

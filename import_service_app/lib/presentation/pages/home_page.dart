@@ -23,6 +23,7 @@ import 'package:import_service_app/presentation/helpers/account_login_flow.dart'
 import 'package:import_service_app/presentation/helpers/org_display_name.dart';
 import 'package:import_service_app/presentation/widgets/app_bar/brand_primary_app_bar.dart';
 import 'package:import_service_app/presentation/widgets/app_bar/settings_app_bar_action.dart';
+import 'package:import_service_app/presentation/widgets/bottom_sheets/account_delete_confirm_bottom_sheet.dart';
 import 'package:import_service_app/presentation/widgets/bottom_sheets/logout_confirm_bottom_sheet.dart';
 import 'package:import_service_app/presentation/pages/request_create_page.dart';
 import 'package:import_service_app/presentation/widgets/navigation/home_bottom_nav_bar.dart';
@@ -82,7 +83,16 @@ class _HomePageState extends State<HomePage> {
   Future<void> _logout(BuildContext context) async {
     final confirmed = await LogoutConfirmBottomSheet.show(context);
     if (!confirmed || !context.mounted) return;
+    await _performLogout(context);
+  }
 
+  Future<void> _deleteAccount(BuildContext context) async {
+    final confirmed = await AccountDeleteConfirmBottomSheet.show(context);
+    if (!confirmed || !context.mounted) return;
+    await _performLogout(context);
+  }
+
+  Future<void> _performLogout(BuildContext context) async {
     final strings = sl<JsonStringsService>();
     final session = sl<AuthSessionController>();
     try {
@@ -113,10 +123,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        appLocale,
-        sl<AuthSessionController>(),
-      ]),
+      listenable: Listenable.merge([appLocale, sl<AuthSessionController>()]),
       builder: (context, _) {
         final strings = sl<JsonStringsService>();
         final session = sl<AuthSessionController>();
@@ -160,15 +167,15 @@ class _HomePageState extends State<HomePage> {
                 goToProfileAction,
               ]
             : _tabIndex == _tabChats
-                ? <Widget>[
-                    IconButton(
-                      onPressed: () => sl<ChatListCubit>().load(),
-                      icon: const Icon(Icons.refresh_rounded),
-                      tooltip: strings.carsRefreshTooltip,
-                    ),
-                    goToProfileAction,
-                  ]
-                : <Widget>[SettingsAppBarAction(tooltip: strings.settingsTitle)];
+            ? <Widget>[
+                IconButton(
+                  onPressed: () => sl<ChatListCubit>().load(),
+                  icon: const Icon(Icons.refresh_rounded),
+                  tooltip: strings.carsRefreshTooltip,
+                ),
+                goToProfileAction,
+              ]
+            : <Widget>[SettingsAppBarAction(tooltip: strings.settingsTitle)];
 
         return Scaffold(
           appBar: BrandPrimaryAppBar(
@@ -201,10 +208,12 @@ class _HomePageState extends State<HomePage> {
                 innLabel: strings.innLabel,
                 logoutLabel: strings.logoutButton,
                 onLogout: () => _logout(context),
-                companyName: looksLikeEmailOrLogin(
-                  session.companyName,
-                  login: session.login,
-                )
+                onDeleteAccount: isDemo ? null : () => _deleteAccount(context),
+                companyName:
+                    looksLikeEmailOrLogin(
+                      session.companyName,
+                      login: session.login,
+                    )
                     ? null
                     : session.companyName,
                 inn: session.inn,
@@ -231,24 +240,25 @@ class _HomePageState extends State<HomePage> {
                 )
               : null,
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-          bottomNavigationBar: BlocBuilder<RequestChatUnreadCubit, RequestChatUnreadState>(
-            bloc: sl<RequestChatUnreadCubit>(),
-            builder: (context, unreadState) {
-              return HomeBottomNavBar(
-                currentIndex: _tabIndex,
-                carsLabel: strings.carsTabTitle,
-                chatsLabel: strings.chatsTabTitle,
-                profileLabel: strings.profileTabTitle,
-                hasChatsUnread: unreadState.hasAny,
-                onTap: (value) {
-                  setState(() => _tabIndex = value);
-                  if (value == _tabChats) {
-                    sl<ChatListCubit>().load();
-                  }
+          bottomNavigationBar:
+              BlocBuilder<RequestChatUnreadCubit, RequestChatUnreadState>(
+                bloc: sl<RequestChatUnreadCubit>(),
+                builder: (context, unreadState) {
+                  return HomeBottomNavBar(
+                    currentIndex: _tabIndex,
+                    carsLabel: strings.carsTabTitle,
+                    chatsLabel: strings.chatsTabTitle,
+                    profileLabel: strings.profileTabTitle,
+                    hasChatsUnread: unreadState.hasAny,
+                    onTap: (value) {
+                      setState(() => _tabIndex = value);
+                      if (value == _tabChats) {
+                        sl<ChatListCubit>().load();
+                      }
+                    },
+                  );
                 },
-              );
-            },
-          ),
+              ),
         );
       },
     );
