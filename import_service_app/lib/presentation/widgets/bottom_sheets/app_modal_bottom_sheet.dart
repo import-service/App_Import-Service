@@ -12,7 +12,6 @@ class AppModalBottomSheet extends StatelessWidget {
     required Widget child,
     Color? materialColor,
   }) {
-    final colorScheme = Theme.of(context).colorScheme;
     return showModalBottomSheet<T>(
       context: context,
       useRootNavigator: true,
@@ -54,7 +53,7 @@ class AppModalBottomSheet extends StatelessWidget {
               child: Align(
                 alignment: Alignment.bottomCenter,
                 child: Material(
-                  color: materialColor ?? colorScheme.surface,
+                  color: materialColor ?? Theme.of(sheetContext).colorScheme.surface,
                   elevation: 4,
                   shadowColor: Colors.black26,
                   borderRadius: const BorderRadius.vertical(

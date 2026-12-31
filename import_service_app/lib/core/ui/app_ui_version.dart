@@ -3,7 +3,7 @@ final class AppUiVersion {
 
   static const String version = String.fromEnvironment(
     'APP_UI_VERSION',
-    defaultValue: 'v1',
+    defaultValue: 'v2',
   );
 
   static bool get isV2 => version == 'v2';

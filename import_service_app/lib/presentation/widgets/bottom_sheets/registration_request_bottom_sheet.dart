@@ -5,7 +5,6 @@ import 'package:import_service_app/core/error/exceptions.dart';
 import 'package:import_service_app/core/ui/app_feedback_kind.dart';
 import 'package:import_service_app/core/ui/app_feedback_service.dart';
 import 'package:import_service_app/core/i18n/json_strings_service.dart';
-import 'package:import_service_app/core/themes/app_theme.dart';
 import 'package:import_service_app/core/ui/app_form_behavior.dart';
 import 'package:import_service_app/data/datasources/remote/registration_request_remote_data_source.dart';
 import 'package:import_service_app/data/models/registration_request_model.dart';
@@ -26,7 +25,6 @@ class RegistrationRequestBottomSheet extends StatefulWidget {
   static Future<void> show(BuildContext context) {
     return AppModalBottomSheet.show<void>(
       context: context,
-      materialColor: AppTheme.pageBackground,
       child: const RegistrationRequestBottomSheet(),
     );
   }

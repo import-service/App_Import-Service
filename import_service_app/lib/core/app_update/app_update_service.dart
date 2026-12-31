@@ -1,3 +1,4 @@
+import 'package:import_service_app/core/app_update/version_compare.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -112,10 +113,30 @@ final class AppUpdateService {
       final installSource = Platform.isAndroid
           ? await AppInstallSource.resolve()
           : (kind: AppInstallSourceKind.unknown, installerPackage: null);
-      final showServerApkButton =
+      var showServerApkButton =
           Platform.isAndroid &&
           AppDistribution.isServer &&
           installSource.kind == AppInstallSourceKind.unknown;
+      // Кнопка-ловушка запрещена: если серверный канал не новее установленной
+      // сборки, скачивание ничего не решает и диалог вернётся снова.
+      if (showServerApkButton) {
+        try {
+          final localBuildNow =
+              int.tryParse((await PackageInfo.fromPlatform()).buildNumber) ??
+                  0;
+          final serverManifest = await _serverApk.fetchManifest();
+          final serverCode = serverManifest?.versionCode;
+          final serverNewer = serverCode != null && serverCode > localBuildNow;
+          if (!serverNewer) {
+            showServerApkButton = false;
+          }
+          _dbg(
+            'serverApkNewer=$serverNewer local=$localBuildNow server=$serverCode',
+          );
+        } catch (_) {
+          showServerApkButton = false;
+        }
+      }
       _dbg(
         'serverApkButton=$showServerApkButton '
         'distribution=${AppDistribution.channel} '
@@ -669,7 +690,7 @@ final class AppUpdateService {
           storeVersion: localLabel,
         );
       }
-      final older = _isVersionOlder(packageInfo.version, appStore.versionName!);
+      final older = VersionCompare.isOlder(packageInfo.version, appStore.versionName!);
       _dbg(
         'ios local=${packageInfo.version} store=${appStore.versionName} older=$older',
       );
@@ -693,7 +714,7 @@ final class AppUpdateService {
         } else if (code == null &&
             store.versionName != null &&
             (bestStoreName == null ||
-                _isVersionOlder(bestStoreName, store.versionName!))) {
+                VersionCompare.isOlder(bestStoreName, store.versionName!))) {
           bestStoreName = store.versionName;
         }
       }
@@ -703,7 +724,7 @@ final class AppUpdateService {
           maxStoreBuild <= 0 &&
           bestStoreName != null &&
           bestStoreName.isNotEmpty) {
-        needed = _isVersionOlder(packageInfo.version, bestStoreName);
+        needed = VersionCompare.isOlder(packageInfo.version, bestStoreName);
       }
 
       final storeLabel = (bestStoreName != null && bestStoreName.isNotEmpty)
@@ -715,10 +736,15 @@ final class AppUpdateService {
         'maxStoreBuild=$maxStoreBuild storeName=$bestStoreName needed=$needed '
         'stores=${stores.map((s) => '${s.store}:${s.versionCode}/${s.versionName}').join(',')}',
       );
+      final localWithBuild =
+          '${packageInfo.version} (${packageInfo.buildNumber})';
+      final storeWithBuild = maxStoreBuild > 0
+          ? '$storeLabel ($maxStoreBuild)'
+          : storeLabel;
       return _UpdateCheckResult(
         needed: needed,
-        localVersion: localLabel,
-        storeVersion: storeLabel,
+        localVersion: localWithBuild,
+        storeVersion: storeWithBuild,
       );
     }
 
@@ -1152,26 +1178,6 @@ final class AppUpdateService {
       );
       _dbg('launchUrl result=$launched');
     }
-  }
-
-  bool _isVersionOlder(String local, String store) {
-    final lp = _parseVersionParts(local);
-    final sp = _parseVersionParts(store);
-    final maxLen = lp.length > sp.length ? lp.length : sp.length;
-    for (var i = 0; i < maxLen; i++) {
-      final l = i < lp.length ? lp[i] : 0;
-      final s = i < sp.length ? sp[i] : 0;
-      if (l < s) return true;
-      if (l > s) return false;
-    }
-    return false;
-  }
-
-  List<int> _parseVersionParts(String raw) {
-    return raw
-        .split('.')
-        .map((p) => int.tryParse(p.trim()) ?? 0)
-        .toList(growable: false);
   }
 
   void dispose() {
