@@ -30,6 +30,10 @@ if (-not (Test-Path $Adb)) { $Adb = 'adb' }
 
 function Get-FlutterDeviceId([string]$Preferred) {
   if ($Preferred) { return $Preferred }
+  # ЖЕЛЕЗО: сначала поднять adb-server — без него flutter devices
+  # вообще не видит телефон и пишет «no devices».
+  & $Adb start-server 2>$null | Out-Null
+  & $Adb devices 2>$null | Out-Null
   $json = & flutter devices --machine 2>$null
   if (-not $json) { throw 'flutter devices --machine returned empty' }
   $devices = $json | ConvertFrom-Json
@@ -69,20 +73,21 @@ try {
 
   if ($WarmGradle) {
     Write-Host "Warm Gradle: flutter build apk --debug --flavor $Flavor"
-    flutter build apk --debug --flavor $Flavor "--dart-define=APP_DISTRIBUTION=$Flavor"
+    flutter build apk --debug --flavor $Flavor "--dart-define=APP_DISTRIBUTION=$Flavor" --android-skip-build-dependency-validation
     Write-Host 'Done. Next: .\scripts\app-run-android.ps1 -NoPub'
     return
   }
 
   $id = Get-FlutterDeviceId $Device
   $define = "--dart-define=APP_DISTRIBUTION=$Flavor"
+  $skipVal = '--android-skip-build-dependency-validation'
   Write-Host "flutter run -d $id --flavor $Flavor $define $(if ($NoPub) { '--no-pub' } else { '' })"
   Write-Host 'Watch console for [AppUpdate]. Check install: -ShowVersion'
 
   if ($NoPub) {
-    flutter run -d $id --flavor $Flavor $define --no-pub
+    flutter run -d $id --flavor $Flavor $define $skipVal --no-pub
   } else {
-    flutter run -d $id --flavor $Flavor $define
+    flutter run -d $id --flavor $Flavor $define $skipVal
   }
 } finally {
   Pop-Location
